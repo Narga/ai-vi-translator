@@ -142,7 +142,8 @@ textarea{width:100%}
 
 /* ---- Diff 2 cột / liền mạch ---- */
 .diff-tbl{table-layout:fixed;width:100%}
-.diff-tbl td{white-space:pre-wrap;word-break:break-word;font-size:13px;vertical-align:top;width:50%}
+.diff-tbl td{white-space:pre-wrap;word-break:break-word;font-size:13px;vertical-align:top;width:100%} /* mặc định 1 cột (liền mạch) */
+.diff-tbl.diff-side td{width:50%} /* 2 cột: chia đều */
 .diff-tbl.nowrap td{white-space:pre} /* tắt wrap: cuộn ngang cả bảng để dò cột */
 .diff-eq{background:transparent}
 .diff-del{background:#fef2f2}

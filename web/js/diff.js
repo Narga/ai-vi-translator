@@ -66,7 +66,7 @@ function paintDiff() {
         body.appendChild(p); return;
     }
     const table = document.createElement('table');
-    table.className = 'table-minimal diff-tbl' + (_diffWrap ? '' : ' nowrap');
+    table.className = 'table-minimal diff-tbl' + (_diffMode === 'side' ? ' diff-side' : '') + (_diffWrap ? '' : ' nowrap');
     const nEq = _diffRows.filter(r => r.t === '=').length;
     const nCh = _diffRows.length - nEq;
     if (_diffMode === 'side') {
