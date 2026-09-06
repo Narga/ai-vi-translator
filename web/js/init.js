@@ -12,3 +12,6 @@ const _dz=$('wFilesWrap');
 ['dragleave','drop'].forEach(e=>_dz.addEventListener(e,ev=>{ev.preventDefault();$('wFiles').style.outline='';}));
 _dz.addEventListener('drop',ev=>{if(ev.dataTransfer.files.length)wsUpload(ev.dataTransfer.files);});
 $('wFileInput').onchange=()=>wsUpload($('wFileInput').files);
+// F5 đúng tab Tài liệu: app.js restore tab trước khi docs.js định nghĩa loadDocList (defer theo thứ tự),
+// nên nạp bù ở đây (chạy cuối cùng, mọi hàm đã tồn tại) — xem BAO_CAO_DANH_GIA_CHAT_LUONG_PHASE_4 §5.1
+try{if(localStorage.getItem('ct_view')==='docs'&&typeof loadDocList==='function')loadDocList();}catch(e){}
