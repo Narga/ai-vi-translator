@@ -328,6 +328,10 @@ class Handler(BaseHTTPRequestHandler):
                 if fp.suffix.lower() not in ALLOWED_DOC_EXTS or not fp.is_file():
                     continue
                 rp = fp.resolve()
+                try:
+                    rp.relative_to(PROJECT_ROOT.resolve())
+                except ValueError:
+                    continue  # symlink ở root trỏ ra ngoài (đồng đều với vòng docs_dir)
                 if rp in seen:
                     continue
                 seen.add(rp)

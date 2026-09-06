@@ -122,8 +122,9 @@ def resolve_doc(root: Path, rel: str) -> Path:
 
 
 def read_doc_limited(target: Path) -> str:
-    """Đọc tối đa MAX_DOC_BYTES+1 byte (tránh race stat→read); vượt → ValueError."""
-    raw = Path(target).read_bytes()[:MAX_DOC_BYTES + 1]
+    """Đọc tối đa MAX_DOC_BYTES+1 byte (stream có chặn, không read_bytes cả file); vượt → ValueError."""
+    with open(target, "rb") as f:
+        raw = f.read(MAX_DOC_BYTES + 1)
     if len(raw) > MAX_DOC_BYTES:
         raise ValueError(f"Tài liệu quá lớn (> {MAX_DOC_BYTES} bytes)")
     return raw.decode("utf-8", errors="replace")
