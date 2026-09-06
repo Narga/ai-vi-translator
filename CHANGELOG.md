@@ -24,6 +24,14 @@ Mọi thay đổi đáng chú ý của dự án được ghi tại đây, theo
 - **Gỡ prompt profile** (dropdown + `GET /api/profiles` + 3 JSON) theo yêu cầu user — thừa so với nhu cầu; 2 prompt `qa_*.txt` giữ lại.
 - Nút Wrap cho bảng diff (cạnh chọn 2 cột/liền mạch); refresh docs cùng dòng input lọc.
 
+### Fixed (vá theo báo cáo đánh giá Phase 4 — `docs/BAO_CAO_DANH_GIA_CHAT_LUONG_PHASE_4.md` §5)
+- F5 đúng tab Tài liệu không nạp list (defer `app.js` chạy trước `docs.js`): nạp bù trong `init.js`.
+- Vendor lỗi tải để lại modal/reader trống: fallback `<pre>` + `textContent` ở `preview.js`/`docs.js`.
+- File `.txt` chứa HTML bị ép preview Markdown: heuristic thành fallback khi ext không xác định.
+- Unified diff bị bó nửa trái (`td width:50%`): mặc định `100%`, chỉ 2 cột mới `50%` (class `diff-side`).
+- `read_doc_limited` đọc cả file vào RAM: chuyển stream `f.read(MAX+1)` (chặn OOM).
+- Vòng lặp root `/api/docs` liệt kê symlink thoát root: thêm check `relative_to` như vòng `docs/`.
+
 ## [Unreleased] — Phase 3b stabilization
 ### Added
 - `core/quality.py`: heuristic warnings (`empty/too_short/mostly_unchanged/md_structure_lost/possibly_truncated`); `done` kèm `warnings`; banner vàng UI (chỉ cảnh báo).

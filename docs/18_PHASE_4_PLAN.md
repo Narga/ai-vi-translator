@@ -43,11 +43,11 @@ diff 2 cột, checkpoint/resume (mãi mãi không, trừ manifesto đổi).
 
 ## 2. TASK A — VENDOR (làm trước, mọi task sau phụ thuộc)
 
-- [ ] Tải `marked.min.js` + `dompurify.min.js` từ **nguồn chính thức** (CDN của dự án
+- [x] Tải `marked.min.js` + `dompurify.min.js` từ **nguồn chính thức** (CDN của dự án
       hoặc release GitHub), ghi vào CHANGELOG: tên lib + version + URL nguồn +
       `sha256` checksum. **Không chỉnh sửa trực tiếp file minified** — cần vá thì
       vá ở lớp gọi (`preview.js`/`docs.js`), không fork vendor.
-- [ ] `.gitignore` hiện chặn `web/vendor/` (dòng 13) và `*.min.js` (dòng 15) →
+- [x] `.gitignore` hiện chặn `web/vendor/` (dòng 13) và `*.min.js` (dòng 15) →
       chỉ exception file KHÔNG đủ vì git bỏ qua cả thư mục cha. Thêm cả hai tầng:
   ```gitignore
   # vendor JS cho preview/docs — commit kèm (manifesto §9), còn lại vẫn ignore
@@ -57,10 +57,10 @@ diff 2 cột, checkpoint/resume (mãi mãi không, trừ manifesto đổi).
   ```
   Verify bắt buộc: `git check-ignore -v web/vendor/marked.min.js` phải **không in gì**
   (exit ≠ 0); `git status --short` phải hiện `?? web/vendor/`.
-- [ ] `main.py::_serve_static` + `MIME_MAP` đã đủ (`.js → text/javascript`, resolve +
+- [x] `main.py::_serve_static` + `MIME_MAP` đã đủ (`.js → text/javascript`, resolve +
       `relative_to` chống traversal — `main.py:273-296) → **chỉ verify bằng test**,
       không sửa code serve static.
-- [ ] **Lazy-load thật** (không `<script defer>` toàn app): helper dùng chung trong
+- [x] **Lazy-load thật** (không `<script defer>` toàn app): helper dùng chung trong
       `web/js/app.js`, file vendor chỉ tải khi mở preview/tab Tài liệu:
   ```javascript
   const _loadedScripts = {};
@@ -77,19 +77,19 @@ diff 2 cột, checkpoint/resume (mãi mãi không, trừ manifesto đổi).
   ```
   `openPreview`/`DocManager.loadDoc` `await loadScriptOnce('vendor/marked.min.js')`
   (và dompurify) trước khi render; lỗi tải → fallback `<pre>` + toast, không crash.
-- [ ] Kiểm tra vendor: `sha256sum` khớp checksum đã ghi (bắt buộc); `node --check`
+- [x] Kiểm tra vendor: `sha256sum` khớp checksum đã ghi (bắt buộc); `node --check`
       **tùy môi trường** (máy không có Node thì bỏ qua, checksum + test trình duyệt đủ).
 
 ## 3. TASK B — PREVIEW EDITOR (spec Phần 1, dịch sang `<dialog>`)
 
-- [ ] `web/css/app.css`: copy khối `.doc-markdown` (spec §1.4-mục 3) nguyên văn.
-- [ ] `web/index.html` `wTools`: thêm 2 nút 👁 (nguồn `tSrc`, kết quả `tOut`),
+- [x] `web/css/app.css`: copy khối `.doc-markdown` (spec §1.4-mục 3) nguyên văn.
+- [x] `web/index.html` `wTools`: thêm 2 nút 👁 (nguồn `tSrc`, kết quả `tOut`),
       icon-btn SVG cùng họ với nút hiện có:
   ```html
   <button class="icon-btn" onclick="openPreview('tSrc','Nguồn')" title="Xem trước nguồn (Markdown/HTML)">…eye svg…</button>
   <button class="icon-btn" onclick="openPreview('tOut','Kết quả')" title="Xem trước kết quả (Markdown/HTML)">…eye svg…</button>
   ```
-- [ ] `web/js/preview.js` (file mới, không nhét vào `workspace.js` — hygiene test
+- [x] `web/js/preview.js` (file mới, không nhét vào `workspace.js` — hygiene test
       quét `web/js/*.js` nên tách file không ảnh hưởng test): `async openPreview(paneId,label)`:
   1. `text = $(paneId).textContent` (pane là div, **không** `.value` — khóa bằng test §8);
      rỗng → `toast('Không có nội dung để preview', true)`, dừng.
@@ -110,12 +110,12 @@ diff 2 cột, checkpoint/resume (mãi mãi không, trừ manifesto đổi).
       nút đóng `aria-label="Đóng xem trước"`; khi mở gọi `dlg.showModal()` +
       `focus()` vào nút đóng; khi đóng trả focus về nút 👁 đã bấm
       (giữ `document.activeElement` trước khi mở). Fallback `<pre>` khi vendor lỗi tải.
-- [ ] Test tay: paste HTML truyện (có `<script>`) → script câm; filename độc
+- [x] Test tay: paste HTML truyện (có `<script>`) → script câm; filename độc
       (`a"><img src=x onerror=...>`) → hiển thị text thô; paste md dài → typography.
 
 ## 4. TASK C — DOC VIEWER BACKEND (spec Phần 2, Flask → stdlib)
 
-- [ ] `core/fileops.py`: helper dùng chung (symlink-safe — resolve TRƯỚC khi check;
+- [x] `core/fileops.py`: helper dùng chung (symlink-safe — resolve TRƯỚC khi check;
       phân biệt lỗi bằng exception riêng để handler map đúng 400/403):
   ```python
   ALLOWED_DOC_EXTS = {".md", ".txt", ".html"}
@@ -151,7 +151,7 @@ diff 2 cột, checkpoint/resume (mãi mãi không, trừ manifesto đổi).
           raise ValueError("Tài liệu quá lớn")
       return raw.decode("utf-8", errors="replace")
   ```
-- [ ] `main.py`: 2 handler trong `do_GET` (đặt cạnh block `/api/history`):
+- [x] `main.py`: 2 handler trong `do_GET` (đặt cạnh block `/api/history`):
   - `GET /api/docs`: root `iterdir()` (không đệ quy) + quét `docs/` đệ quy.
     **Guard thư mục trước `rglob`:** nếu `docs/` bản thân là symlink/file resolve ra
     ngoài root → bỏ qua cả thư mục (không liệt kê gì từ nó). Mỗi file: chỉ giữ file
@@ -163,7 +163,7 @@ diff 2 cột, checkpoint/resume (mãi mãi không, trừ manifesto đổi).
     (ngoài whitelist, symlink thoát root); 404 không tồn tại (`FileNotFoundError`);
     413 vượt `MAX_DOC_BYTES`; trả `{path, ext, content}`.
   - Tuyệt đối không serve: `.py/.json/.env`, `.git/`, `workspace/`, `config/`.
-- [ ] `tests/test_docs_api.py` (mới — tách khỏi `test_server.py` cho gọn):
+- [x] `tests/test_docs_api.py` (mới — tách khỏi `test_server.py` cho gọn):
   `../app.db`, `%2e%2e%2f` (URL-encoded), backslash `docs\..\main.py`, path tuyệt đối,
   `config/providers.json`, `main.py` → 400 (path xấu) / 403 (`DocForbiddenError`);
   symlink file trong `docs/` trỏ ra ngoài → 403; `docs/` bản thân là symlink ra ngoài
@@ -177,15 +177,15 @@ diff 2 cột, checkpoint/resume (mãi mãi không, trừ manifesto đổi).
 > `<pre>` escape. Render HTML chỉ tồn tại ở Preview editor, trong `iframe sandbox`.
 > Ai đổi viewer sang render HTML trực tiếp là mở XSS.
 
-- [ ] `web/index.html`: sidebar thêm `📚 Tài liệu` + `<section id="v-docs">`
+- [x] `web/index.html`: sidebar thêm `📚 Tài liệu` + `<section id="v-docs">`
       (layout spec §2.5: aside 320px search + list, main reader title/path/content);
       `app.js` nhớ tab (cơ chế hiện có tự nhận thêm tab).
-- [ ] `web/js/docs.js` (mới, bám spec `DocManager` nhưng đổi `alert` → `toast`,
+- [x] `web/js/docs.js` (mới, bám spec `DocManager` nhưng đổi `alert` → `toast`,
       bỏ class Tachyons của spec gốc, dùng `.card/.btn/.input` của `app.css`):
       `loadDocList / filterList (offline trên _files) / loadDoc` —
       `.md → marked+DOMPurify` (lazy qua `loadScriptOnce`), còn lại → `<pre>` escape;
       **title/path/filename gán bằng `textContent`**, không `innerHTML`.
-- [ ] Acceptance: mở README + `docs/` nội bộ không rời app; search filter không gọi API.
+- [x] Acceptance: mở README + `docs/` nội bộ không rời app; search filter không gọi API.
 
 ## 6. TASK F — DIFF NGUỒN ↔ KẾT QUẢ (từng dòng, 2 cột / liền mạch)
 
@@ -194,21 +194,21 @@ diff 2 cột, checkpoint/resume (mãi mãi không, trừ manifesto đổi).
 > `diff-match-patch` có `Diff_Timeout` + line-mode đã kiểm chứng, đúng hạng
 > manifesto §9 pre-approved (ghi 1 dòng CHANGELOG). Chỉ `diff.js` dùng, gỡ là xong.
 
-- [ ] Vendor `web/vendor/diff_match_patch.js` (Google raw build — global sẵn, không sửa
+- [x] Vendor `web/vendor/diff_match_patch.js` (Google raw build — global sẵn, không sửa
       file): nguồn `https://raw.githubusercontent.com/google/diff-match-patch/master/javascript/diff_match_patch_uncompressed.js`,
       sha256 `9a79cf031ac7c2e366416181051acb3e6d2cacf79c5354148f4c71ea20c7e4a3`
       (Apache-2.0 — permissive, ghi CHANGELOG; 78KB > ngưỡng 50KB của §9-điểm 2
       nên đi theo cửa 2b minimal-lib-có-lý-do này).
-- [ ] `web/js/diff.js`: `openDiff()` (đọc `textContent` 2 pane, cap 500KB, lazy-load vendor)
+- [x] `web/js/diff.js`: `openDiff()` (đọc `textContent` 2 pane, cap 500KB, lazy-load vendor)
       → `diffRows()` (`diff_linesToChars_` + `diff_main` + `diff_charsToLines_`,
       `Diff_Timeout=2`, trả `[{t:'='|'-'|'+', a, b, text}]`)
       → `paintDiff()`: side gom cặp -/+ liền kề thành 1 hàng 2 cột (như Novel Translator),
       uni render liền mạch có prefix `−`/`+`; số dòng + đếm khác biệt; render DOM +
       `textContent` từng dòng (không innerHTML chuỗi động).
-- [ ] `index.html`: nút ⇄ ở header Kết quả + `<dialog id="diffDlg">`
+- [x] `index.html`: nút ⇄ ở header Kết quả + `<dialog id="diffDlg">`
       (`aria-labelledby`, toggle 2 cột/liền mạch, focus in/out như `prevDlg`).
-- [ ] `app.css`: `.diff-tbl` + `.diff-del/.diff-add/.diff-empty`.
-- [ ] Test: hygiene `test_diff_wiring_and_safety` (script tag, dialog a11y, vendor lazy,
+- [x] `app.css`: `.diff-tbl` + `.diff-del/.diff-add/.diff-empty`.
+- [x] Test: hygiene `test_diff_wiring_and_safety` (script tag, dialog a11y, vendor lazy,
       line-mode, timeout, không innerHTML raw, không iframe).
 
 ## 7. MỤC HOÃN — TÓM TẮT NỐI TIẾP (đưa vào roadmap, chưa làm)
@@ -241,7 +241,7 @@ diff 2 cột, checkpoint/resume (mãi mãi không, trừ manifesto đổi).
 > 3. **Manual acceptance** (checklist tay, không tự động): tick skip TẮT → dừng đúng
 >    file lỗi; BẬT → bỏ qua đủ 2/3 file + toast. Ghi kết quả vào plan khi làm.
 
-- [ ] Full `pytest -q` xanh + `node tests/test_batch_skip.mjs` xanh; CHANGELOG ghi dưới
+- [x] Full `pytest -q` xanh + `node tests/test_batch_skip.mjs` xanh; CHANGELOG ghi dưới
       `[Unreleased]` (**không** bump version — phase ≠ version);
       cập nhật `docs/04_PHASE_2_LEAN_WEBUI_AND_BEYOND.md` bảng endpoint
       + `docs/16_*` tick acceptance.
@@ -268,9 +268,9 @@ diff 2 cột, checkpoint/resume (mãi mãi không, trừ manifesto đổi).
 
 ## 10. ACCEPTANCE PHASE 4 (DoD)
 
-- [ ] Preview md/html đúng cả 2 editor, script lạ câm, offline chạy.
-- [ ] Tab Tài liệu đọc được README + `docs/`, search offline, traversal bị chặn (test);
+- [x] Preview md/html đúng cả 2 editor, script lạ câm, offline chạy.
+- [x] Tab Tài liệu đọc được README + `docs/`, search offline, traversal bị chặn (test);
       tên file dài cuộn ngang cả khối, sidebar thu gọn vẫn dùng hết khoảng trống.
-- [ ] Diff nguồn↔kết quả: từng dòng đúng, 2 cột + liền mạch chuyển qua lại được.
-- [ ] Save per-editor: nguồn→`sources/` (status `new`), kết quả→`results/` (`done`).
-- [ ] Batch 3-file test xanh cả 2 chế độ skip; `pytest` toàn xanh; CHANGELOG `[Unreleased]` cập nhật.
+- [x] Diff nguồn↔kết quả: từng dòng đúng, 2 cột + liền mạch chuyển qua lại được.
+- [x] Save per-editor: nguồn→`sources/` (status `new`), kết quả→`results/` (`done`).
+- [x] Batch 3-file test xanh cả 2 chế độ skip; `pytest` toàn xanh; CHANGELOG `[Unreleased]` cập nhật.
