@@ -62,7 +62,15 @@ async function loadDoc(path, btn) {
         try {
             await loadScriptOnce('vendor/marked.min.js');
             await loadScriptOnce('vendor/dompurify.min.js');
-        } catch (e) { toast(e.message, true); return; }
+        } catch (e) {
+            // Vendor lỗi tải → fallback văn bản thô thay vì để reader trống (BAO_CAO Phase 4 §5.2)
+            toast('Không tải được vendor, hiển thị văn bản thô: ' + e.message, true);
+            const pre = document.createElement('pre');
+            pre.style.whiteSpace = 'pre-wrap';
+            pre.textContent = d.content;
+            body.appendChild(pre);
+            return;
+        }
         const div = document.createElement('div');
         div.className = 'doc-markdown';
         div.innerHTML = DOMPurify.sanitize(marked.parse(d.content));

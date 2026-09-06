@@ -8,27 +8,40 @@ async function openPreview(paneId, label) {
     if (!text.trim()) { toast('Không có nội dung để preview', true); return; }
     const fname = (typeof _wsSrc !== 'undefined' && _wsSrc) ? _wsSrc
         : (typeof _wsRes !== 'undefined' && _wsRes) ? _wsRes : '';
-    // 1. Nhận dạng định dạng: đuôi file trước, heuristic nội dung sau
+    // 1. Nhận dạng định dạng: đuôi xác định trước, heuristic dự phòng cho ext lạ/trống
     let format = 'markdown';
-    if (fname) {
-        const ext = (fname.split('.').pop() || '').toLowerCase();
-        if (ext === 'md' || ext === 'markdown') format = 'markdown';
-        else if (ext === 'html' || ext === 'htm' || ext === 'xhtml') format = 'html';
+    const ext = fname ? (fname.split('.').pop() || '').toLowerCase() : '';
+    if (ext === 'md' || ext === 'markdown') {
+        format = 'markdown';
+    } else if (ext === 'html' || ext === 'htm' || ext === 'xhtml') {
+        format = 'html';
     } else {
+        // .txt / không đuôi / ext lạ: soi nội dung (file webnovel lưu .txt chứa HTML)
         const hasDoc = /<!DOCTYPE html>|<html[\s>]|<body[\s>]/i.test(text);
         const nStruct = (text.match(/<(div|p|h[1-6]|section|article|table|ul|ol)[>\s]/gi) || []).length;
         if (hasDoc || nStruct >= 3) format = 'html';
     }
-    // 2. Lazy-load vendor đúng nhánh cần
+    // 2. Lazy-load vendor đúng nhánh cần (lỗi tải → fallback <pre> + toast, không crash)
+    const prevBtn = document.activeElement;
+    const body = $('prevBody');
+    $('prevTitle').textContent = 'Preview — ' + label;
+    $('prevSub').textContent = (fname ? fname + ' • ' : '') + (format === 'html' ? 'HTML' : 'Markdown');
+    body.innerHTML = '';
+    const fallbackPre = msg => {
+        toast(msg, true);
+        const pre = document.createElement('pre');
+        pre.style.whiteSpace = 'pre-wrap';
+        pre.textContent = text;
+        body.appendChild(pre);
+        prevDlg.showModal();
+        $('prevClose').focus();
+        prevDlg.onclose = () => { if (prevBtn && prevBtn.focus) prevBtn.focus(); };
+    };
     try {
         await loadScriptOnce('vendor/marked.min.js');
         if (format === 'markdown') await loadScriptOnce('vendor/dompurify.min.js');
-    } catch (e) { toast(e.message, true); return; }
+    } catch (e) { fallbackPre('Không tải được vendor, hiển thị văn bản thô: ' + e.message); return; }
     // 3. Dựng dialog (textContent cho mọi chuỗi động)
-    const prevBtn = document.activeElement;
-    $('prevTitle').textContent = 'Preview — ' + label;
-    $('prevSub').textContent = (fname ? fname + ' • ' : '') + (format === 'html' ? 'HTML' : 'Markdown');
-    const body = $('prevBody');
     body.innerHTML = '';
     if (format === 'markdown') {
         const div = document.createElement('div');
