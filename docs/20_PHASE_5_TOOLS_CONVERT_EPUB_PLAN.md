@@ -1,101 +1,797 @@
-# 20. PHASE 5 — PLUGIN CÔNG CỤ: CHUYỂN ĐỔI ĐỊNH DẠNG + EPUB CƠ BẢN
+# 20. PHASE 5 — CƠ CHẾ PLUGIN + 2 PLUGIN SHIP KÈM (CONVERT, EPUB)
 
-> **Phạm vi (user chốt "mức cơ bản"):** chuyển đổi 2 chiều txt/md/html + đóng gói EPUB 2.0
-> từ `results/`. Spec gốc: `docs/05_*` §1 (`SimpleEpubPacker` + `TextFormatConverter`
-> + quy ước plugin "thêm file là chạy, không framework").
-> Backend stdlib + UI vanilla như mọi phase. Không checkpoint, không queue.
+> **Quyết định user (thay toàn bộ bản docs/20 cũ):**
+> 1. Đây là **plugin thật** — hệ thống có **cơ chế plugin tối giản**: bật/tắt,
+>    gắn tính năng vào dự án như built-in. Không quá phức tạp (không marketplace,
+>    không sandbox, không hot-reload code plugin; chỉ cấu hình bật/tắt được đọc
+>    lại theo request — hot-toggle, không restart).
+> 2. **Không CLI độc lập** — CLI `tools/epub_tool.py` là di sản thừa của dự án cũ, bỏ hẳn.
+> 3. Mọi tương tác qua WebUI + API, đúng tôn chỉ single-user local.
+>
+> Spec gốc: `docs/05_*` §1 (logic convert + EPUB). Quy ước plugin cũ "thêm file là
+> chạy" (`docs/05_*` §5) được nâng thành cơ chế có registry + bật/tắt dưới đây.
+>
+> **Quyết định user (review 06/09/2026):**
+> - KHÔNG làm xuất ZIP `results/` (đề xuất `docs/19` §2.1-giữ lại backlog).
+> - Bật/tắt plugin ở **trang Cài đặt**, mức **global** (`config/plugins.json`).
+>
+> **Bước 0 — BẮT BUỘC trước Commit A (manifesto §0 READ-FIRST):**
+> đồng bộ `docs/00` §6 + `docs/05` §5 + `docs/16` Phase 5 sang mô hình plugin
+> thật (registry + bật/tắt, không CLI `tools/epub_tool.py`). Chưa xong Bước 0
+> thì chưa chạm code.
 
 ---
 
-## 0. PHẠM VI & NON-GOALS
+## 1. THIẾT KẾ CƠ CHẾ (tổng quan 30 giây)
 
-**Làm:**
-1. `core/convert.py`: 6 hàm thuần `md→txt, txt→md, html→md, md→html, html→txt, txt→html`.
-2. `tools/epub_tool.py`: CLI độc lập `python tools/epub_tool.py --project S --out name.epub`
-   (+ `--title/--author` override, mặc định lấy meta project).
-3. Backend mỏng: `POST /api/projects/{slug}/convert`, `POST /api/projects/{slug}/epub`,
-   `GET /api/projects/{slug}/epub?file=` (tải về).
-4. UI: 1 dialog "Công cụ" (convert scope file đã chọn + build EPUB) + nút tải về.
+```
+plugins/
+  __init__.py    loader + registry + bật/tắt  (~60 dòng)
+  convert.py     plugin Chuyển đổi định dạng   (~150 dòng, dùng core/convert.py)
+  epub.py        plugin Đóng sách EPUB         (~150 dòng, dùng core/convert.py)
+core/convert.py  6 hàm thuần txt/md/html       (~90 dòng, có unit test)
+config/plugins.json  {"convert": true, "epub": true} (thiếu key = bật)
+```
 
-**KHÔNG làm:** bìa ảnh (cover = trang tiêu đề chữ), footnote/endnote, EPUB 3,
-CSS trong sách, split/join file (gộp đã có ở merge-translate), OCR,
-glossary/entity (hoãn dài hạn).
+- Mỗi plugin = **1 module**, khai báo dict `PLUGIN` (id, tên, mô tả, version, actions).
+- Backend chỉ thêm **3 route generic** — plugin thứ 3, 4… về sau **không đụng `main.py`**:
+  `GET /api/plugins` (danh sách) · `PUT /api/plugins/{id}` (bật/tắt) ·
+  `POST /api/plugins/{id}/{action}` (chạy action trong scope 1 project) ·
+  `GET /api/plugins/{id}/download` (tải file plugin sinh ra).
+- Action nhận `ctx` = đường dẫn project (`sources/ results/ assets/`) + `payload` JSON,
+  trả dict → JSON. `raise ValueError` → 400 `{"error"}`; exception khác → 500
+  `{"error"}` (route generic catch-all, không để lọt — §12.12).
+- Bật/tắt **hot-toggle**: `load_plugins()` đọc `config/plugins.json` mỗi lần gọi,
+  hiệu lực ngay theo request, không restart. (Không hot-reload code plugin mới —
+  chỉ toggle bật/tắt.)
+- UI: nút 🧰 Công cụ trong workspace render **động** từ `/api/plugins` (chỉ plugin bật);
+  khối bật/tắt trong trang Cài đặt (tái dùng pattern `savePrefs`).
 
----
-
-## 1. TASK A — `core/convert.py` (hàm thuần, có unit test)
+## 2. MÃ NGUỒN — `core/convert.py` (mới)
 
 ```python
 """Chuyển đổi txt/md/html 2 chiều. Thuần string in/out, không chạm đĩa hay API."""
 import re
 from html.parser import HTMLParser
+from xml.sax.saxutils import escape
+
 
 class _Stripper(HTMLParser):
-    """Bóc thẻ HTML giữ text (đúng hơn regex với thẻ lồng nhau)."""
+    """Bóc thẻ giữ text (đúng hơn regex với thẻ lồng nhau).
+    Giữ xuống dòng ở thẻ block (§12.5): <br> → \\n, p/h1-h6/li → \\n\\n."""
+
     def __init__(self):
         super().__init__()
         self.out = []
+
     def handle_data(self, d):
         self.out.append(d)
 
-def html_to_text(content: str) -> str: ...
-def md_to_txt(content: str) -> str: ...   # strip cú pháp, giữ chữ (theo docs/05 §1)
-def txt_to_md(content: str) -> str: ...   # dòng đầu ngắn → `# heading`
-def html_to_md(content: str) -> str: ...  # h1/h2/p/br + strip còn lại
-def md_to_html(content: str) -> str: ...  # đoạn → <p>, `#` → <h1>/<h2> (dùng chung cho EPUB)
-def txt_to_html(content: str) -> str: ... # đoạn cách nhau \n\n → <p>
-CONVERTERS = {("md","txt"): md_to_txt, ("txt","md"): txt_to_md, ...}  # đủ 6 chiều
+    def handle_starttag(self, tag, attrs):
+        t = tag.lower()
+        if t == "br":
+            self.out.append("\n")
+        elif t in ("p", "h1", "h2", "h3", "h4", "h5", "h6", "li", "tr"):
+            self.out.append("\n\n")
+
+
+def _inline_md_to_html(text: str) -> str:
+    """Inline bold/italic/code sau khi escape (QA Phase 5 §II.1: không được nuốt `**`)."""
+    t = escape(text)
+    t = re.sub(r"(\*\*|__)(.+?)\1", r"<strong>\2</strong>", t)
+    t = re.sub(r"(?<!\*)\*(?!\*)(.+?)(?<!\*)\*(?!\*)", r"<em>\1</em>", t)
+    t = re.sub(r"`([^`]+)`", r"<code>\1</code>", t)
+    return t
+
+
+def html_to_text(content: str) -> str:
+    s = _Stripper()
+    s.feed(content or "")
+    return "".join(s.out)
+
+
+def md_to_txt(content: str) -> str:
+    t = content or ""
+    t = re.sub(r"^#{1,6}\s*", "", t, flags=re.M)
+    t = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", t)  # link → giữ text (§12.6)
+    t = re.sub(r"\*\*(.*?)\*\*", r"\1", t)
+    t = re.sub(r"(?<!\*)\*(?!\*)(.*?)(?<!\*)\*(?!\*)", r"\1", t)
+    t = re.sub(r"`{1,3}(.*?)`{1,3}", r"\1", t)
+    t = re.sub(r"^\s*[-*+]\s+", "", t, flags=re.M)
+    t = re.sub(r"^\s*\d+\.\s+", "", t, flags=re.M)
+    return t
+
+
+def txt_to_md(content: str) -> str:
+    lines = (content or "").splitlines()
+    # Dòng đầu có thể trống (copy từ web) → tìm dòng có chữ đầu tiên (QA §II.2)
+    for i, line in enumerate(lines):
+        stripped = line.strip()
+        if stripped:
+            if len(stripped) < 60 and not stripped.startswith("#"):
+                lines[i] = f"# {stripped}"
+            break
+    return "\n".join(lines)
+
+
+def html_to_md(content: str) -> str:
+    t = content or ""
+    t = re.sub(r"<h1[^>]*>(.*?)</h1>", r"# \1\n", t, flags=re.I | re.S)
+    t = re.sub(r"<h2[^>]*>(.*?)</h2>", r"## \1\n", t, flags=re.I | re.S)
+    t = re.sub(r"<(strong|b)[^>]*>(.*?)</\1>", r"**\2**", t, flags=re.I | re.S)
+    t = re.sub(r"<(em|i)[^>]*>(.*?)</\1>", r"*\2*", t, flags=re.I | re.S)
+    t = re.sub(r"<p[^>]*>(.*?)</p>", r"\1\n\n", t, flags=re.I | re.S)
+    t = re.sub(r"<br\s*/?>", "\n", t, flags=re.I)
+    return html_to_text(t).strip()  # link <a> chỉ giữ text (tiểu thuyết hiếm link)
+
+
+def _paras_to_html(content: str) -> str:
+    out = []
+    for p in (content or "").split("\n\n"):
+        p = escape(p.strip())
+        if p:
+            out.append(f"<p>{p.replace(chr(10), '<br/>')}</p>")
+    return "\n".join(out)
+
+
+def md_to_html(content: str) -> str:
+    out = []
+    for p in (content or "").split("\n\n"):
+        p = p.strip()
+        if not p:
+            continue
+        m1 = re.match(r"^#\s+(.*)$", p, re.S)
+        m2 = re.match(r"^##\s+(.*)$", p, re.S)
+        m3 = re.match(r"^###\s+(.*)$", p, re.S)
+        if m1:
+            out.append(f"<h1>{escape(m1.group(1).strip())}</h1>")
+        elif m2:
+            out.append(f"<h2>{escape(m2.group(1).strip())}</h2>")
+        elif m3:
+            out.append(f"<h3>{escape(m3.group(1).strip())}</h3>")
+        else:
+            # Parse inline bold/italic/code từng dòng, giữ <br/> (QA §II.1)
+            out.append("<p>" + "<br/>".join(
+                _inline_md_to_html(ln) for ln in p.splitlines()) + "</p>")
+    return "\n".join(out)
+
+
+def txt_to_html(content: str) -> str:
+    return _paras_to_html(content)
+
+
+CONVERTERS = {
+    ("md", "txt"): md_to_txt,
+    ("txt", "md"): txt_to_md,
+    ("html", "md"): html_to_md,
+    ("md", "html"): md_to_html,
+    ("html", "txt"): html_to_text,
+    ("txt", "html"): txt_to_html,
+}
 ```
 
-- Escape XML dùng `xml.sax.saxutils.escape` (stdlib), không tự replace tay.
-- Unit test: round-trip `txt→md→txt` giữ nội dung (normalize whitespace),
-  `html_to_text` với thẻ lồng, heading đầu dòng, file rỗng.
+## 3. MÃ NGUỒN — `plugins/__init__.py` (mới, cơ chế)
 
-## 2. TASK B — `tools/epub_tool.py` (CLI độc lập, đúng quy ước plugin)
+```python
+"""Cơ chế plugin tối giản.
+Quy ước: 1 plugin = 1 module trong gói này, khai báo PLUGIN:
+  {"id","name","description","version",
+   "actions": {action: {"label","description","handler"}}}
+handler(ctx, payload) -> dict; raise ValueError -> 400 {"error"}.
+Bật/tắt: config/plugins.json {"<id>": bool} (thiếu key = bật với built-in).
+Hot-toggle: load_plugins() đọc config mỗi lần gọi → hiệu lực NGAY, không restart.
+(QA §III.1 phát hiện bản cũ ghi restart là rào cản thừa — đã bỏ.)
+Registry tĩnh (§12.2–3): chỉ module trong _REGISTRY mới được load, check
+enabled TRƯỚC khi import → plugin tắt không chạy code cấp module.
+"""
+import importlib
+import json
+from pathlib import Path
 
-- `SimpleEpubPacker(title, author)`: mimetype STORED **đầu tiên**, `container.xml`,
-  `content.opf` (EPUB 2.0 + manifest/spine), `toc.ncx`, `title-page.xhtml` (cover chữ),
-  `chapter_NNN.xhtml` (tiêu đề = heading `#` đầu tiên, fallback tên file).
-- Nội dung chương tái dùng `md_to_html/txt_to_html` từ `core/convert.py`
-  (không duplicate logic strip); file `.html` nguồn → bóc `<body>` rồi nhúng lại.
-- CLI: `python tools/epub_tool.py --project Truyen [--side results] [--title ..] [--author ..] [--out sach.epub]`
-  → ghi `workspace/projects/{slug}/assets/{out}` (assets: sản phẩm phái sinh, không lẫn `results/`).
-- Test: mở lại bằng `zipfile`, assert mimetype đầu + STORED, parse OPF XML được,
-  số spine = số file + cover, đọc được bằng Calibre/preview (checklist tay 1 lần).
+# (module, plugin-id, tên hiển thị). Plugin mới chưa có mặt ở đây mặc định KHÔNG load.
+_REGISTRY = (
+    ("convert", "convert", "Chuyển đổi định dạng"),
+    ("epub", "epub", "Đóng sách EPUB"),
+)
 
-## 3. TASK C — BACKEND MỎNG (3 endpoint, tái dùng helper hiện có)
+_CONFIG = Path(__file__).resolve().parent.parent / "config" / "plugins.json"
 
-| Endpoint | In | Out / lỗi |
-|---|---|---|
-| `POST /api/projects/{slug}/convert` | `{files[], side, target: "txt"\|"md"\|"html"}` | `{converted:[{old,new}], skipped:[...], errors:{}}` — file mới cùng thư mục/side, đổi ext; va chạm → `unique_name` `_conflict` (đúng policy không đè); binary → `skipped` (tái dùng `read_text_strict`); regex/ext lạ → 400 |
-| `POST /api/projects/{slug}/epub` | `{files[]?, title?, author?}` (trống = cả `results/`) | `{path:"assets/x.epub", chapters:n}` — title/author mặc định từ `GET .../info` |
-| `GET /api/projects/{slug}/epub?file=` | — | bytes `application/epub+zip` + `Content-Disposition: attachment`; traversal → 400 (tái dùng `guard_name` + `relative_to`) |
 
-- Convert cùng định dạng (`md→md`) → 400. Không convert file `.epub` (không nằm whitelist vào).
-- Lỗi giữ shape `{"error"}` như mọi endpoint (`Handler._err`).
+def _enabled_map():
+    try:
+        d = json.loads(_CONFIG.read_text(encoding="utf-8"))
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
 
-## 4. TASK D — UI (1 dialog "Công cụ", không thêm tab)
 
-- Nút `🧰 Công cụ` trong `#wActions` (sau Xóa trắng) → `dialog#toolDlg`:
-  - Khối 1 Convert: `Áp dụng cho N file đã chọn (tab hiện tại) → sang [txt|md|html] [Chuyển đổi]`.
-  - Khối 2 EPUB: `Tiêu đề [prefill info] Tác giả [prefill] [Đóng sách từ results/] → link Tải .epub`.
-- `web/js/tools.js` (mới, ~60 dòng): mở dialog (prefill meta), gọi 2 endpoint, toast + `listFiles()`.
-- Không đụng luồng dịch; khóa nút khi `setRunning`? Convert/EPUB không chiếm `_translate_lock`
-  (không gọi AI) → vẫn cho chạy song song, nhưng chặn khi file đang dịch (`_job_blocks` → 409).
+def load_plugins():
+    """{id: {"meta": {...json được...}, "actions": {action: handler}}}.
+    Plugin import lỗi → bỏ qua lặng lẽ, không giết cả dàn."""
+    enabled = _enabled_map()
+    out = {}
+    for mod_name, pid, _label in _REGISTRY:
+        if not enabled.get(pid, True):
+            continue  # check TRƯỚC import: tắt là không chạy code module
+        try:
+            m = importlib.import_module(f"plugins.{mod_name}")
+            meta = m.PLUGIN
+            assert set(("id", "name", "actions")) <= set(meta)
+            assert meta["id"] == pid  # registry và PLUGIN.id phải khớp
+        except (ImportError, AttributeError, AssertionError):
+            continue
+        out[pid] = {
+            "meta": {
+                "id": meta["id"],
+                "name": meta.get("name", meta["id"]),
+                "description": meta.get("description", ""),
+                "version": meta.get("version", "1.0"),
+                "actions": {
+                    a: {"label": v.get("label", a),
+                        "description": v.get("description", "")}
+                    for a, v in meta["actions"].items()
+                },
+            },
+            "actions": {a: v["handler"] for a, v in meta["actions"].items()},
+        }
+    return out
 
-## 5. TEST + DOCS
 
-- `tests/test_convert.py`: 6 chiều + round-trip + rỗng/whitespace/Unicode.
-- `tests/test_epub.py`: build từ tmp files → zip hợp lệ (mimetype đầu+STORED, OPF parse được, đủ spine); CLI `--help` chạy.
-- `tests/test_server.py`: convert đổi ext + va chạm `_conflict` + binary skip + 400 cùng-định-dạng; epub build + download 200 + traversal 400.
-- Cập nhật `docs/04_PHASE_2_LEAN_WEBUI_AND_BEYOND.md` (endpoint 41–43), CHANGELOG `[Unreleased]`
-  (không bump version), `docs/16_*` tick.
+def list_status():
+    """Contract cho GET /api/plugins (§12.4):
+    {"plugins": [...bật...], "disabled": [{id, name}]}.
+    Tên plugin tắt lấy từ registry tĩnh — không import module đã tắt."""
+    loaded = load_plugins()
+    on = {pid for pid in loaded}
+    return {
+        "plugins": [{"id": pid, **p["meta"]} for pid, p in sorted(loaded.items())],
+        "disabled": [{"id": pid, "name": label} for _, pid, label in _REGISTRY
+                     if pid not in on],
+    }
 
-## 6. THỨ TỰ + ACCEPTANCE
 
-1. Commit A (`core/convert.py` + unit). 2. Commit B (`tools/epub_tool.py` + CLI test).
-3. Commit C (3 endpoint + test). 4. Commit D (dialog + `tools.js`).
-5. Commit E (docs + CHANGELOG).
+def set_enabled(pid: str, on: bool) -> dict:
+    from core.fileops import guard_name  # import muộn, tránh circular
+    guard_name(pid)
+    try:
+        d = json.loads(_CONFIG.read_text(encoding="utf-8"))
+        if not isinstance(d, dict):
+            d = {}
+    except (OSError, ValueError):
+        d = {}
+    d[pid] = bool(on)
+    _CONFIG.parent.mkdir(parents=True, exist_ok=True)
+    _CONFIG.write_text(json.dumps(d, ensure_ascii=False, indent=2), encoding="utf-8")
+    return {"id": pid, "enabled": bool(on)}
+```
 
-**DoD:** convert 6 chiều đúng trên file thật; `.epub` mở được trong Calibre/librera;
-`pytest` + node xanh; không file nhị phân nào lọt vào convert; va chạm không đè.
+## 4. MÃ NGUỒN — `plugins/convert.py` (mới)
+
+```python
+"""Plugin Chuyển đổi định dạng: 6 chiều txt/md/html trên file của 1 project."""
+
+from core.convert import CONVERTERS
+from core.fileops import atomic_write_text, guard_name, read_text_strict, unique_name
+
+TARGETS = ("txt", "md", "html")
+
+
+def _convert_action(ctx, payload):
+    files = payload.get("files") or []
+    side = payload.get("side", "sources")
+    target = (payload.get("target") or "").lower()
+    if side not in ("sources", "results"):
+        raise ValueError("side phải là sources|results")
+    if target not in TARGETS:
+        raise ValueError("target phải là txt|md|html")
+    src_dir = ctx["sources"] if side == "sources" else ctx["results"]
+    converted, skipped, errors = [], [], {}
+    for name in files:
+        raw = name if isinstance(name, str) else repr(name)  # fallback khi tên xấu (§12.10)
+        clean = None
+        try:
+            clean = guard_name(name)
+            src_ext = clean.rsplit(".", 1)[-1].lower() if "." in clean else ""
+            if src_ext == target:
+                raise ValueError("đã đúng định dạng, không cần chuyển")
+            fn = CONVERTERS.get((src_ext, target))
+            if fn is None:
+                raise ValueError(f"không chuyển được .{src_ext} → .{target}")
+            text = read_text_strict(src_dir / clean)  # binary → ValueError → skipped
+        except ValueError as e:
+            if "UTF-8" in str(e):
+                skipped.append(clean if clean is not None else raw)
+            else:
+                errors[clean if clean is not None else raw] = str(e)
+            continue
+        new_name = unique_name(src_dir, clean.rsplit(".", 1)[0] + "." + target)
+        atomic_write_text(src_dir / new_name, fn(text))
+        converted.append({"old": clean, "new": new_name})
+    return {"converted": converted, "skipped": skipped, "errors": errors}
+
+
+PLUGIN = {
+    "id": "convert",
+    "name": "Chuyển đổi định dạng",
+    "description": "Chuyển file txt/md/html qua lại (6 chiều), lưu cạnh file gốc.",
+    "version": "1.0",
+    "actions": {
+        "convert": {
+            "label": "Chuyển đổi",
+            "description": "files[] + side + target → file mới đổi ext",
+            "handler": _convert_action,
+        },
+    },
+}
+```
+
+> Đã chốt (§12.10): nhánh `if/else` tường minh, `clean = None` + fallback `raw`
+> để `guard_name()` lỗi không gây `UnboundLocalError`.
+
+## 5. MÃ NGUỒN — `plugins/epub.py` (mới)
+
+```python
+"""Plugin Đóng sách EPUB 2.0 từ results/ (stdlib zipfile, không CLI)."""
+
+import re
+import zipfile
+from xml.sax.saxutils import escape
+
+from core.convert import md_to_html, txt_to_html
+from core.fileops import guard_name, read_text_strict, unique_name
+
+CHAPTER_EXTS = {".txt": txt_to_html, ".md": md_to_html}
+
+
+def _body_of_html(content: str) -> str:
+    m = re.search(r"<body[^>]*>([\s\S]*)</body>", content or "", re.I)
+    return (m.group(1) if m else (content or "")).strip()
+
+
+def _xml_safe_body(html: str) -> str:
+    """HTML ngoài vào thường không phải XML hợp lệ → máy đọc sách từ chối cả sách.
+    Vá tối thiểu (QA §II.5): cắt <script>, tự đóng thẻ void, escape & tự do."""
+    t = re.sub(r"<script[\s\S]*?</script>", "", html or "", flags=re.I)
+    t = re.sub(r"<(br|hr|img|meta|link|input)([^>]*?)(?<!/)>", r"<\1\2/>", t, flags=re.I)
+    return re.sub(r"&(?!(amp|lt|gt|quot|apos);|#\d+;)", "&amp;", t)
+
+
+def _natural_key(s: str):
+    """chuong_2 đứng trước chuong_10 (QA §II.4: sorted() thô đảo thứ tự chương).
+    Token (loại, giá trị) để không TypeError khi so tên khác cấu trúc (§12.7)."""
+    return [(0, int(t)) if t.isdigit() else (1, t.lower())
+            for t in re.split(r"(\d+)", s or "")]
+
+
+def _chapter_title(text: str, ext: str, fallback: str) -> str:
+    if ext == ".md":
+        m = re.search(r"^#\s+(.+)$", text or "", re.M)
+        if m:
+            return m.group(1).strip()[:120]
+    return fallback
+
+
+class SimpleEpubPacker:
+    """EPUB 2.0 tối giản (OPF + NCX) — tương thích Calibre/librera."""
+
+    def __init__(self, title: str, author: str = ""):
+        self.title = title or "Sách dịch"
+        self.author = author or ""
+
+    def build(self, chapters: list, out_path) -> int:
+        """chapters: [(tên_file, ext, nội_dung)]. Trả số chương đã đóng."""
+        manifest, spine, nav = [], [], []
+        with zipfile.ZipFile(out_path, "w", zipfile.ZIP_DEFLATED) as z:
+            z.writestr("mimetype", "application/epub+zip",
+                       compress_type=zipfile.ZIP_STORED)  # PHẢI đầu tiên + không nén
+            z.writestr("META-INF/container.xml",
+                       '<?xml version="1.0"?>\n<container version="1.0" '
+                       'xmlns="urn:oasis:names:tc:opendocument:xmlns:container">'
+                       "<rootfiles><rootfile full-path=\"OEBPS/content.opf\" "
+                       'media-type="application/oebps-package+xml"/></rootfiles></container>')
+            for idx, (fname, ext, text) in enumerate(chapters, 1):
+                if ext == ".html":
+                    body = _xml_safe_body(_body_of_html(text))
+                else:
+                    body = CHAPTER_EXTS.get(ext, txt_to_html)(text)
+                title = escape(_chapter_title(text, ext, fname.rsplit(".", 1)[0]))
+                chap = f"chapter_{idx:03d}.xhtml"
+                # Body md đã có <h1> từ heading → không chèn thêm (QA §II.3)
+                header = "" if re.search(r"^\s*<h1[^>]*>", body, re.I) else f"<h1>{title}</h1>\n"
+                z.writestr(f"OEBPS/{chap}",
+                           '<?xml version="1.0" encoding="utf-8"?>\n'
+                           '<!DOCTYPE html>\n<html xmlns="http://www.w3.org/1999/xhtml">'
+                           f"<head><title>{title}</title></head><body>\n"
+                           f"{header}{body}\n</body></html>")
+                manifest.append(f'<item id="chap_{idx}" href="{chap}" '
+                                'media-type="application/xhtml+xml"/>')
+                spine.append(f'<itemref idref="chap_{idx}"/>')
+                nav.append(f'<navPoint id="nav_{idx}" playOrder="{idx}"><navLabel>'
+                           f"<text>{title}</text></navLabel>"
+                           f'<content src="{chap}"/></navPoint>')
+            z.writestr("OEBPS/content.opf",
+                       '<?xml version="1.0" encoding="utf-8"?>\n<package '
+                       'xmlns="http://www.idpf.org/2007/opf" unique-identifier="BookID" '
+                       'version="2.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/">'
+                       f"<dc:title>{escape(self.title)}</dc:title>"
+                       f"<dc:creator>{escape(self.author)}</dc:creator>"
+                       "<dc:language>vi</dc:language></metadata><manifest>"
+                       '<item id="ncx" href="toc.ncx" '
+                       'media-type="application/x-dtbncx+xml"/>'
+                       f"{''.join(manifest)}</manifest>"
+                       f'<spine toc="ncx">{"".join(spine)}</spine></package>')
+            z.writestr("OEBPS/toc.ncx",
+                       '<?xml version="1.0" encoding="UTF-8"?>\n<ncx '
+                       'xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1">'
+                       "<head></head>"
+                       f"<docTitle><text>{escape(self.title)}</text></docTitle>"
+                       f"<navMap>{''.join(nav)}</navMap></ncx>")
+        return len(chapters)
+
+
+def _build_action(ctx, payload):
+    import os
+    files = payload.get("files") or []
+    res_dir = ctx["results"]
+    if not files:
+        # Mặc định = cả results/, natural sort (QA §II.4); user chọn tay → giữ đúng
+        # thứ tự user gửi, KHÔNG sort lại.
+        files = sorted((p.name for p in res_dir.iterdir()
+                        if p.is_file() and p.suffix.lower() in (".txt", ".md", ".html")),
+                       key=_natural_key)
+    chapters = []
+    for name in files:
+        clean = guard_name(name)
+        ext = "." + clean.rsplit(".", 1)[-1].lower() if "." in clean else ""
+        if ext not in (".txt", ".md", ".html"):
+            continue
+        try:
+            chapters.append((clean, ext, read_text_strict(res_dir / clean)))
+        except ValueError:
+            continue  # binary → bỏ qua lặng lẽ (build sách không dừng vì 1 file)
+    if not chapters:
+        raise ValueError("không có file text nào để đóng sách")
+    slug = ctx["slug"]
+    # title/author do frontend prefill từ GET .../info gửi kèm payload (§12.9);
+    # backend chỉ fallback slug (SafeFileHandler KHÔNG có get_info — đã xác minh).
+    title = payload.get("title") or slug
+    author = payload.get("author") or ""
+    out_name = unique_name(ctx["assets"], f"{slug}.epub")
+    # Atomic (§12.11): build ra .tmp rồi os.replace — crash không để lại zip nửa vời.
+    tmp = ctx["assets"] / (out_name + ".tmp")
+    try:
+        n = SimpleEpubPacker(title, author).build(chapters, tmp)
+        os.replace(tmp, ctx["assets"] / out_name)
+    finally:
+        try:
+            tmp.unlink()
+        except OSError:
+            pass
+    return {"path": f"assets/{out_name}", "chapters": n}
+
+
+PLUGIN = {
+    "id": "epub",
+    "name": "Đóng sách EPUB",
+    "description": "Gom results/ (.txt/.md/.html) thành .epub 2.0 + tải về.",
+    "version": "1.0",
+    "actions": {
+        "build": {
+            "label": "Đóng sách",
+            "description": "files[]? + title? + author? → assets/*.epub",
+            "handler": _build_action,
+        },
+    },
+}
+```
+
+> Đã chốt (§12.9/12.11): KHÔNG dùng `SafeFileHandler.get_info` (không tồn tại);
+> title/author từ payload (frontend prefill), fallback slug; build qua `.tmp`
+> + `os.replace` để giữ tính atomic.
+
+## 6. MÃ NGUỒN — ROUTE GENERIC TRONG `main.py` (+~50 dòng, plugin sau khỏi đụng)
+
+`do_GET`, đặt cạnh `/api/history`:
+
+```python
+if u.path == "/api/plugins":
+    from plugins import list_status
+    return self._json(list_status())  # {plugins: [...bật...], disabled: [{id, name}]} (§12.4)
+
+if u.path.startswith("/api/plugins/") and u.path.endswith("/download"):
+    pid = urllib.parse.unquote(u.path[len("/api/plugins/"):-len("/download")].strip("/"))
+    q = urllib.parse.parse_qs(u.query)
+    slug, fname = q.get("project", [""])[0], q.get("file", [""])[0]
+    from core.fileops import guard_name
+    from plugins import load_plugins
+    try:
+        if pid not in load_plugins():
+            return self._err("Plugin không tồn tại hoặc đang tắt", 404)
+        fh = SafeFileHandler()
+        pdir = fh.get_project_dir(slug)  # ValueError slug xấu → 400
+        clean = guard_name(fname)
+        if "." not in clean or clean.rsplit(".", 1)[-1].lower() not in ("epub", "zip"):
+            return self._err("Chỉ tải file .epub/.zip do plugin sinh ra")
+        target = (pdir / "assets" / clean).resolve()
+        target.relative_to((pdir / "assets").resolve())  # ValueError → 400
+        if not target.is_file():
+            return self._err("File không tồn tại", 404)
+        return self._send_file(target, clean)
+    except ValueError as e:
+        return self._err(str(e))
+```
+
+`PUT` (bật/tắt), cạnh `/api/settings` (do_PUT đã tồn tại):
+
+```python
+m = re.match(r"^/api/plugins/([^/]+)$", u.path)
+if m:
+    from plugins import set_enabled
+    data = self._body_json()
+    try:
+        return self._json(set_enabled(urllib.parse.unquote(m.group(1)),
+                                      bool(data.get("enabled"))))
+    except ValueError as e:
+        return self._err(str(e))
+```
+
+`do_POST`, đặt đầu block `/api/projects/`:
+
+```python
+m = re.match(r"^/api/plugins/([^/]+)/([^/]+)$", u.path)
+if m:
+    from plugins import load_plugins
+    data = self._body_json()
+    if data is None:
+        return self._err("JSON không hợp lệ")
+    plug = load_plugins().get(urllib.parse.unquote(m.group(1)))
+    fn = (plug or {}).get("actions", {}).get(urllib.parse.unquote(m.group(2)))
+    if fn is None:
+        return self._err("Plugin/action không tồn tại hoặc đang tắt", 404)
+    try:
+        fh = SafeFileHandler()
+        pdir = fh.get_project_dir((data.get("project") or "").strip())
+        ctx = {"slug": (data.get("project") or "").strip(), "project_dir": pdir,
+               "sources": pdir / "sources", "results": pdir / "results",
+               "assets": pdir / "assets"}
+        return self._json(fn(ctx, data))
+    except ValueError as e:
+        return self._err(str(e))
+    except Exception as e:  # lỗi lạ (OSError/disk…) → 500, không để treo (§12.12)
+        logger.exception("plugin action lỗi")
+        return self._err(f"Plugin lỗi nội bộ: {e}", 500)
+```
+
+`_send_file` (mới, tái dùng pattern `_serve_static` `main.py:273-296`):
+
+```python
+def _send_file(self, path: Path, filename: str):
+    ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
+    ctype = "application/epub+zip" if ext == "epub" else "application/zip"  # §12.13
+    safe = filename.replace('"', "%22")  # guard_name cho phép " → quote (§12.13)
+    raw = Path(path).read_bytes()
+    self.send_response(200)
+    self.send_header("Content-Type", ctype)
+    self.send_header("Content-Length", str(len(raw)))
+    self.send_header("Content-Disposition", f'attachment; filename="{safe}"')
+    self.end_headers()
+    self.wfile.write(raw)
+```
+
+## 7. MÃ NGUỒN — UI `web/js/tools.js` (mới, render động theo plugin bật)
+
+```javascript
+// --- Dialog Công cụ: render động từ /api/plugins (chỉ plugin đang bật) ---
+let _toolPlugins = [];
+async function openToolDlg() {
+    _toolPlugins = (await fetch('/api/plugins').then(J)).plugins || [];
+    const box = $('toolBody');
+    box.innerHTML = '';
+    if (!_toolPlugins.length) {
+        const p = document.createElement('p');
+        p.textContent = 'Chưa có plugin nào đang bật (xem Cài đặt → Plugin).';
+        box.appendChild(p);
+    }
+    _toolPlugins.forEach(p => {
+        const h = document.createElement('h4');
+        h.textContent = p.name;
+        box.appendChild(h);
+        Object.entries(p.actions || {}).forEach(([act, a]) => {
+            const b = document.createElement('button');
+            b.className = 'btn';
+            b.textContent = a.label || act;
+            b.title = a.description || '';
+            b.onclick = () => runToolAction(p.id, act);
+            box.appendChild(b);
+        });
+    });
+    // Prefill EPUB từ info project (endpoint .../info đã có)
+    try {
+        const info = await fetch('/api/projects/' + encodeURIComponent($('wProj').value) + '/info').then(J);
+        if ($('toolTitle')) $('toolTitle').value = info.title || '';
+        if ($('toolAuthor')) $('toolAuthor').value = info.author || '';
+    } catch (e) {}
+    const n = _sel ? _sel.size : 0;
+    if ($('toolScope')) $('toolScope').textContent = n ? `${n} file đã chọn` : 'toàn bộ results/';
+    toolDlg.showModal();
+}
+async function runToolAction(pid, act) {
+    const body = { project: $('wProj').value, files: _sel ? [..._sel] : [],
+        side: $('toolSide') ? $('toolSide').value : 'sources',
+        target: $('toolTarget') ? $('toolTarget').value : 'md',
+        title: $('toolTitle') ? $('toolTitle').value : '',
+        author: $('toolAuthor') ? $('toolAuthor').value : '' };
+    try {
+        const r = await fetch(`/api/plugins/${encodeURIComponent(pid)}/${encodeURIComponent(act)}`,
+            { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(J);
+        if (r.path) { // plugin sinh file → link tải
+            const a = document.createElement('a');
+            a.href = `/api/plugins/${encodeURIComponent(pid)}/download?project=${encodeURIComponent(body.project)}&file=${encodeURIComponent(r.path.split('/').pop())}`;
+            a.textContent = 'Tải ' + r.path.split('/').pop() + (r.chapters ? ` (${r.chapters} chương)` : '');
+            a.className = 'btn pri';
+            $('toolResult').innerHTML = '';
+            $('toolResult').appendChild(a);
+        } else {
+            toast(`Xong: ${r.converted ? r.converted.length : 0} chuyển, bỏ qua ${r.skipped ? r.skipped.length : 0}.`);
+        }
+        listFiles();
+    } catch (e) { toast(e.message, true); }
+}
+```
+
+Khối bật/tắt ở Cài đặt (tái dùng pattern `savePrefs`, ~25 dòng JS + fieldset HTML):
+
+```javascript
+async function loadPluginToggles() {
+    const box = $('plugList');
+    if (!box) return;
+    const d = await fetch('/api/plugins').then(J);
+    box.innerHTML = '';
+    // Contract §12.4: {plugins: [...bật...], disabled: [{id, name}]} — render cả 2 nhóm
+    const rows = [...(d.plugins || []).map(p => ({ ...p, on: true })),
+                  ...(d.disabled || []).map(p => ({ ...p, on: false }))];
+    rows.forEach(p => {
+        const lab = document.createElement('label');
+        const cb = document.createElement('input');
+        cb.type = 'checkbox'; cb.checked = p.on;
+        cb.onchange = async () => {
+            await fetch('/api/plugins/' + encodeURIComponent(p.id),
+                { method: 'PUT', headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ enabled: cb.checked }) }).then(J);
+            toast(p.name + (cb.checked ? ' đã bật.' : ' đã tắt.')); // hot-toggle, không restart
+        };
+        lab.appendChild(cb);
+        lab.appendChild(document.createTextNode(' ' + p.name + (p.description ? ' — ' + p.description : '')));
+        box.appendChild(lab);
+    });
+}
+```
+
+> Đã chốt (§12.4): `GET /api/plugins` trả `{plugins, disabled}`, Settings render
+> cả 2 nhóm nên plugin tắt bật lại được (test tay T13).
+
+## 8. TEST (mock/fake, không API thật)
+
+- `tests/test_convert.py`: 6 chiều đúng (md strip `# ** * \` - 1.`; html lồng nhau;
+  txt dòng đầu ngắn → heading); round-trip `txt→md→txt` giữ nội dung
+  (normalize whitespace); rỗng/Unicode (tiếng Việt) không crash.
+  **Bổ sung QA**: `**đậm**/*nghiêng*/\`code\`` md→html giữ `<strong>/<em>/<code>`;
+  `html_to_md` giữ `**/**` từ `<strong>/<em>`; `txt_to_md` dòng đầu trống không sinh
+  `# ` rỗng; natural sort `chuong_2 < chuong_10`; epub không trùng `<h1>`;
+  `<br>`/`<img>` không đóng và `&` tự do được vá XML-safe.
+- `tests/test_plugins.py`: registry chỉ load plugin bật (ghi `config/plugins.json`
+  tạm trong tmp — KHÔNG chạm config thật, AGENTS.md); plugin import lỗi bị bỏ qua;
+  action convert qua route generic: đổi ext + va chạm `_conflict` + binary skip +
+  400 cùng-định-dạng; epub build: mimetype đầu tiên + STORED, OPF parse XML được,
+  spine = số file; download traversal (`../`) → 400; plugin tắt → 404.
+- `tests/test_frontend_hygiene.py`: `tools.js` không `innerHTML` chuỗi động
+  (render DOM + textContent), dialog `toolDlg` a11y, không tab mới.
+- `docs/04_*` bảng endpoint +41–44, CHANGELOG `[Unreleased]`, `docs/16_*` tick,
+  `docs/05_*` §5 cập nhật (cơ chế plugin đã tồn tại — thay dòng "chưa làm").
+
+## 9. CHECKLIST TRIỂN KHAI (làm khi bạn duyệt)
+
+1. [x] Nhánh `if/else` tường minh ở `plugins/convert.py` — **snippet §4 đã sửa**,
+      thợ code copy nguyên (kèm `clean = None` + fallback `raw`).
+2. [x] `GET /api/plugins` trả `{plugins, disabled}` — **snippet §3 (`list_status`) +
+      §6 + §7 đã đồng bộ** theo contract §12.4.
+3. [x] `SafeFileHandler.get_info` **đã xác minh: KHÔNG tồn tại** — **snippet §5 đã xóa**,
+      frontend prefill + backend fallback `slug`.
+4. [x] `import re` đã có trong `main.py:14`; còn xác minh `do_PUT` + `self._body_json`
+      khi triển khai.
+5. [ ] `_send_file` đối chiếu `_serve_static` (`main.py:273-296`) trước khi viết.
+6. [ ] `config/plugins.json` + `.gitignore` — **đã xác minh: CHƯA ignore**
+      (`.gitignore` hiện chỉ có `keys.json`/`providers.json`).
+      Chốt khi triển khai: thêm `config/plugins.json` vào `.gitignore`,
+      runtime tự tạo default khi thiếu (thiếu file = bật hết built-in).
+7. [ ] Commit theo convention mới (N nguyên tử + release note, không prefix version):
+      A `core/convert.py`+unit → B `plugins/__init__`+convert → C `plugins/epub.py` →
+      D route generic + toggle → E UI + settings → F tests+docs.
+8. [x] (§12.2–3) Registry tĩnh + check enabled trước import; allowlist
+      built-in, plugin mới mặc định tắt — **snippet §3 đã sửa**, không dùng
+      `pkgutil.iter_modules` nữa.
+9. [x] (§12.5–7) `_Stripper` giữ xuống dòng `br/p/h/li`; `md_to_txt` strip link;
+      `_natural_key` token `(loại, giá trị)` — **snippet §2/§5 đã sửa**.
+10. [x] (§12.10–13) `convert.py` except không dùng biến chưa gán; EPUB build qua
+      `.tmp` + `os.replace`; route catch-all → 500; `_send_file` map ctype + quote
+      filename — **snippet §4/§5/§6 đã sửa**.
+11. [ ] (§12.1) Đồng bộ `docs/00` §6 + `docs/05` §5 + `docs/16` Phase 5 **trước Commit A**.
+
+## 10. DoD
+
+Convert 6 chiều đúng trên file thật (html↔md giữ in đậm/nghiêng/code;
+md→txt strip markup theo thiết kế, không hứa giữ bold trong .txt);
+`.epub` mở được Calibre/librera
+(thứ tự chương đúng, không trùng H1, không XML parse error);
+plugin tắt → biến mất khỏi dialog + action 404 (hot-toggle, không restart);
+`pytest` + node xanh; va chạm `_conflict` không đè; binary không lọt convert;
+traversal download 400.
+
+## 11. PHẢN BIỆN QA NGOÀI (đối chiếu trước khi cập nhật, 06/09/2026)
+
+| # | Cáo buộc | Kết luận | Xử lý trong plan |
+|---|---|---|---|
+| II.1 | `md_to_html` nuốt `**`/`*`; `html_to_md` xóa `<strong>/<em>` | **ĐÚNG** (cả 2 chiều) | Thêm `_inline_md_to_html` (escape trước, parse sau) + `###`; `html_to_md` giữ `**`/`*` từ strong/em; link `<a>` giữ text (tiểu thuyết hiếm link — YAGNI) |
+| II.2 | `txt_to_md` sinh `# ` rỗng khi dòng đầu trống | **ĐÚNG** | Tìm dòng có chữ đầu tiên; giữ ngưỡng `<60` cũ (bản QA đề xuất 80 — không lý do, giữ 60) |
+| II.3 | EPUB trùng `<h1>` chương | **ĐÚNG** | Chỉ chèn `<h1>{title}</h1>` khi body chưa mở đầu bằng `<h1>` |
+| II.4 | `sorted()` thô đảo thứ tự chương | **ĐÚNG** | `_natural_key`; chỉ sort khi build cả thư mục — `files[]` user chọn giữ nguyên thứ tự gửi |
+| II.5 | HTML ngoài vào gây XML parse error | **ĐÚNG** | `_xml_safe_body` (cắt script, tự đóng void, escape `&` tự do). Rủi ro dư: HTML méo nặng (thẻ không đóng) vẫn có thể lọt — chấp nhận ở mức cơ bản, checklist tay Calibre trong DoD bắt lại |
+| III.1 | Restart để toggle là thừa | **ĐÚNG** | Hot-toggle (load config mỗi lần gọi); bỏ mọi chữ "restart" khỏi toast/docstring |
+| III.2 | EPUB thiếu CSS | **BỎ QUA theo user** | Sách để đem đi biên tập lại → không nhúng stylesheet (bản QA có code CSS mẫu — không lấy) |
+| III.3 | Cần split/merge như dự án cũ | **SAI** | Core đã tự chunk (`split_text`, `main.py:455/1010/1098`, `run.py:116`) + tự nối (`"\n\n".join(outs)`, `main.py:182/1043`); user không bao giờ cần chia tay — thêm action split/merge là di sản thừa như CLI |
+
+## 12. PHẢN BIỆN VÒNG 2 (tiếp nối review ngoài, chốt trước Commit A)
+
+> Quy tắc: manifesto là contract — mọi mục "sửa docs trước" phải xong trước
+> khi chạm code (manifesto §0 READ-FIRST). Mục nào ghi "sửa khi triển khai"
+> thì thợ code sửa đúng chỗ đó, không mở rộng.
+
+| # | Vấn đề | Kết luận | Xử lý |
+|---|---|---|---|
+| 1 | Contract mâu thuẫn: `docs/20` nói "plugin thật" nhưng manifesto §6 ("không framework plugin"), `docs/05` §5 ("thêm file là chạy"), `docs/16` Phase 5 (CLI `tools/epub_tool.py` + route riêng) vẫn mô tả cũ | **ĐÚNG — chặn Commit A** | Sửa docs trước code: manifesto §6 ghi plugin tối giản (registry + bật/tắt, không marketplace/sandbox/hot-reload); `docs/05` §5 + `docs/16` Phase 5 trỏ sang `docs/20` là spec chuẩn duy nhất |
+| 2 | `load_plugins()` import module **trước** khi check enabled → plugin tắt vẫn chạy code cấp module | **ĐÚNG (semantics sai)** | Sửa khi triển khai: registry tĩnh `{(module, id)}` + check enabled **trước** `import_module`; import lỗi → bỏ qua lặng lẽ (giữ) |
+| 3 | "Thiếu key = bật" khiến file lạ rơi vào `plugins/` tự chạy | **ĐÚNG — thu hẹp** | Chốt: chỉ load module trong allowlist built-in (`convert`, `epub`); plugin mới mặc định **tắt**; `config/plugins.json` thiếu file = bật hết built-in (đỡ gãy cài đặt cũ) |
+| 4 | `GET /api/plugins` chỉ trả plugin bật → Settings không bật lại được cái đã tắt | **ĐÚNG (plan đã tự nhận)** | Sửa khi triển khai: trả `{plugins: [...bật...], disabled: [{id, name}]}`; Settings render cả 2 nhóm (§9.2) |
+| 5 | `html_to_text` mất xuống dòng: `A<br>B` → `AB` (HTMLParser chỉ lấy `handle_data`) | **ĐÚNG — bổ sung** | Sửa khi triển khai: `_Stripper.handle_starttag` chèn `\n` với `br`, `\n\n` với `p/h1-h6/li`; test `A<br>B` → 2 dòng |
+| 6 | `md_to_txt` bỏ sót link `[text](url)`; `html_to_md` bỏ sót `<a>` (giữ text là đủ) | **ĐÚNG 1 nửa** | `md_to_txt`: `re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", t)`; `html_to_md`: giữ text trong `<a>` (đã đúng — tiểu thuyết hiếm link, YAGNI, không giữ href) |
+| 7 | `_natural_key` trả list trộn `str/int` → `TypeError` khi so tên khác cấu trúc (`a1` vs `aa`) | **ĐÚNG** | Sửa khi triển khai: token `(loại, giá trị)` — `[(0, n) if số else (1, s.lower())]`; thêm test `["a1", "aa", "1a", "chuong_10", "chuong_2"]` |
+| 8 | Convert là "best effort", không round-trip lossless (list lồng, code fence, entities, nested tags) | **ĐÚNG — sửa DoD** | DoD (§10 đã sửa): chỉ hứa "giữ cấu trúc cơ bản"; test round-trip dùng normalize whitespace, không assert byte-identical |
+| 9 | `get_info()` không tồn tại; plugin tự `SafeFileHandler()` mặc định gây side-effect tạo thư mục trong test | **ĐÚNG (đã xác minh)** | Xóa nhánh `get_info`; backend fallback `slug`; title/author lấy từ payload do frontend prefill (§9.3) |
+| 10 | `plugins/convert.py` except dùng `clean` chưa chắc đã gán (guard_name lỗi → `UnboundLocalError`); trick `setdefault or` khó đọc | **ĐÚNG** | Viết `if/else` tường minh + `raw = name` fallback cho key errors (§9.1) |
+| 11 | EPUB ghi thẳng `assets/slug.epub` bằng `ZipFile` — crash giữa chừng để lại zip nửa vời (trái quy ước atomic của app) | **ĐÚNG — mới** | Sửa khi triển khai: build ra `*.tmp` cùng thư mục rồi `os.replace`; reuse pattern `atomic_write_text` |
+| 12 | Plugin `raise` lỗi lạ (OSError, UnicodeError…) → handler thread crash, client treo (route chỉ catch `ValueError`) | **ĐÚNG — mới** | Chốt error contract: `ValueError` → 400 `{"error"}`; exception khác → 500 `{"error"}` (catch-all trong route generic, không để lọt) |
+| 13 | `_send_file` gắn cứng `application/epub+zip` + `filename="{clean}"` — sai ctype cho `.zip`, header injection nếu tên có `"` | **ĐÚNG — mới** | Map ctype theo ext; quote filename (`"` → `%22` hoặc RFC 5987) vì `guard_name` cho phép `"` |
+| 14 | Convert/EPUB tạo file nhưng không upsert `app_db` → history thiếu | **BỎ QUA (YAGNI)** | `GET .../files` đọc thẳng filesystem nên UI vẫn thấy; plugin không chạm DB — ghi 1 dòng vào `docs/04` khi triển khai |
+| 15 | `tools.js` dùng `J`, `$('wProj')`, `_sel` có sẵn (`app.js:11`, `workspace.js`) nhưng `toolDlg` + nút 🧰 chưa tồn tại | **ĐÚNG — mới** | Commit E tạo `toolDlg` + nút trong `#wActions` trước khi viết `tools.js`; test hygiene quét `innerHTML` như §8 đã ghi |
+
+Thứ tự chốt (theo review ngoài, giữ nguyên): ① đồng bộ manifesto/spec/backlog
+→ ② registry + semantics bật/tắt → ③ error contract + atomic artifact
+→ ④ parser convert + định nghĩa fidelity → ⑤ triển khai 2 plugin.
+
+## 13. CHECKLIST TEST TAY (browser, sau khi triển khai — in ra dùng trực tiếp)
+
+> Mỗi dòng: thao tác → kết quả mong đợi. Đánh ✔/✘ vào ô đầu khi test.
+
+**Convert:**
+
+- [ ] T1. Workspace → chọn 1 file `.md` → 🧰 Công cụ → target `txt` → chuyển xong báo `1 chuyển`; file mới nằm cạnh file gốc, nội dung strip `# ** * \` - 1.` đúng.
+- [ ] T2. Lặp T1 với file đã đúng định dạng (`.txt` → `txt`) → báo lỗi 400 `đã đúng định dạng`, không sinh file rác.
+- [ ] T3. File binary (ảnh/zip đổi tên `.md`?) → `skipped`, không crash, không ghi file output.
+- [ ] T4. Hai file cùng tên đích (convert 2 lần) → file thứ 2 có hậu tố `_conflict`, file cũ còn nguyên.
+- [ ] T5. `A<br>B` (html→txt/md) → giữ xuống dòng, không thành `AB`.
+- [ ] T6. `**đậm** / *nghiêng* / \`code\`` md→html → giữ `<strong>/<em>/<code>`; ngược lại `<strong>/<em>` html→md → giữ `**/*`.
+
+**EPUB:**
+
+- [ ] T7. Không chọn file → Đóng sách → gom cả `results/` theo `chuong_2 < chuong_10`; mở Calibre/librera được, TOC đủ chương.
+- [ ] T8. Chọn tay 2 file theo thứ tự ngược → thứ tự chương trong sách = đúng thứ tự đã chọn (không bị sort lại).
+- [ ] T9. File `.md` có `# Tiêu đề` → chương có đúng 1 `<h1>` (không trùng); file html ngoài có `<script>`/`&` tự do → sách vẫn mở được.
+- [ ] T10. `results/` rỗng (hoặc toàn binary) → 400 `không có file text nào`, không sinh `.epub` nửa vời.
+- [ ] T11. Link Tải → tải đúng `.epub`; thử `?file=../config/keys.json` → 400 (traversal bị chặn).
+
+**Plugin on/off (Cài đặt):**
+
+- [ ] T12. Tắt `convert` → dialog 🧰 mất nhóm convert ngay (hot-toggle, không restart); gọi thẳng `POST /api/plugins/convert/convert` → 404.
+- [ ] T13. Sau T12, mở Cài đặt → thấy `convert` trong nhóm tắt → bật lại được → dialog 🧰 hiện lại.
+- [ ] T14. `PUT /api/plugins/..` → 400 tên không hợp lệ (qua `guard_name`;
+  id nhiều đoạn như `../x` không khớp route → 404, cũng an toàn).

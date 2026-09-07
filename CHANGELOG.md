@@ -4,8 +4,27 @@ Mọi thay đổi đáng chú ý của dự án được ghi tại đây, theo
 [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/) và
 [Semantic Versioning](https://semver.org/lang/vi/).
 
-## [Unreleased] — Phase 4 (Preview + Doc Viewer)
-### Added
+## [Unreleased]
+
+### Added — Phase 5 (Plugin công cụ: convert + EPUB)
+- Cơ chế plugin tối giản (`plugins/__init__.py`): registry tĩnh `_REGISTRY` (allowlist
+  built-in, plugin mới mặc định không load), check enabled **trước** import,
+  bật/tắt global `config/plugins.json` (đã `.gitignore`, thiếu key/file = bật),
+  hot-toggle theo request không restart; `list_status()` trả `{plugins, disabled}`.
+- `core/convert.py`: 6 hàm thuần txt/md/html (best-effort, giữ cấu trúc cơ bản —
+  heading, bold/italic/code, đoạn văn, xuống dòng ở `br/p/h/li`; link giữ text).
+- Plugin convert: đổi ext 6 chiều cạnh file gốc, va chạm `_conflict`, binary skip,
+  lỗi per-file trong `errors` (request vẫn 200).
+- Plugin EPUB 2.0 (stdlib `zipfile`): mimetype STORED đầu tiên, OPF+NCX, natural sort
+  token `(loại, giá trị)`, không trùng `<h1>`, vá `_xml_safe_body`, build qua `.tmp`
+  + `os.replace`; title/author frontend prefill từ `GET .../info`, backend fallback slug.
+- Route generic (plugin sau khỏi đụng `main.py`): `GET /api/plugins`,
+  `PUT /api/plugins/{id}`, `POST /api/plugins/{id}/{action}`
+  (`ValueError` → 400, lỗi lạ → 500), `GET .../download` (chỉ `.epub`/`.zip`, chặn traversal).
+- UI: nút 🧰 Công cụ (dialog render động theo plugin bật, `web/js/tools.js`) + card
+  E. Plugin công cụ ở Cài đặt (render cả nhóm tắt để bật lại).
+
+### Added — Phase 4 (Preview + Doc Viewer)
 - Vendor offline `web/vendor/` (commit kèm, manifesto §9): `marked.min.js` 18.0.11
   (`lib/marked.umd.js` — v18 không còn bản min; nguồn `https://cdn.jsdelivr.net/npm/marked@18.0.11/lib/marked.umd.js`,
   sha256 `69451c8541c9c1e7a4bf3ffc6f73c4d89633de92bfbe3e484dfe182ef8091f88`)

@@ -116,6 +116,10 @@ Thanh Sidebar (Thu gọn được 260px -> 64px):
 | 33 | `DELETE /api/prompts/{name}` | — | `{"ok": true}` | 3a: default xóa được (tự tạo lại khi restart) |
 | 39 | `GET /api/docs` | — | `[{path,name,ext,dir}]` | Phase 4: root không đệ quy + `docs/` đệ quy; whitelist `.md/.txt/.html`; symlink thoát root bị bỏ qua |
 | 40 | `GET /api/docs/content?path=` | `path` tương đối | `{path,ext,content}` | Phase 4: 400 path xấu/sai ext; 403 ngoài whitelist/symlink thoát root; 404 không tồn tại; 413 vượt 2MB |
+| 41 | `GET /api/plugins` | — | `{"plugins":[{id,name,description,version,actions}],"disabled":[{id,name}]}` | Phase 5: chỉ plugin bật mới lộ actions; tên tắt lấy từ registry tĩnh (không import) |
+| 42 | `PUT /api/plugins/{id}` | `{"enabled":bool}` | `{"id","enabled"}` | Phase 5: hot-toggle global (`config/plugins.json`), không restart; id xấu → 400 |
+| 43 | `POST /api/plugins/{id}/{action}` | `{"project","files[]","side","target","title","author"}` | convert: `{converted,skipped,errors}`; epub: `{path,chapters}` | Phase 5: plugin/action tắt → 404; `ValueError` → 400; lỗi lạ → 500; plugin không chạm app_db |
+| 44 | `GET /api/plugins/{id}/download?project=&file=` | — | file `.epub`/`.zip` trong `assets/` | Phase 5: chỉ `.epub`/`.zip`; traversal → 400; plugin tắt/thiếu file → 404 |
 
 Ví dụ SSE khi bấm **Gửi AI** (chế độ đơn file):
 ```text
