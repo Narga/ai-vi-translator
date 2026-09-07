@@ -62,7 +62,7 @@
 <span class="lbl-ic" title="Prompt"><svg viewBox="0 0 16 16" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 3h12v8H7l-3 3v-3H2z"/></svg></span> <select id="wPrompt"></select>
 <span style="position:relative"><button class="btn" id="wExtraBtn" onclick="extraToggle(event)" title="Chọn prompt bổ sung (một hoặc nhiều)">+prompts</button>
 <div id="wExtraPanel" style="display:none"><span id="wExtra"></span></div></span>
-<span id="wActions"><button class="btn pri" id="wSendBtn" onclick="sendOpen()" title="Gửi file đã chọn cho AI: chọn Gộp-chia-chunk hoặc Tuần tự trong hộp thoại">Gửi AI →</button>
+<span id="wActions"><button class="btn" id="wToolBtn" onclick="openToolDlg()" title="Công cụ plugin: chuyển đổi định dạng, đóng sách EPUB">🧰 Công cụ</button><button class="btn pri" id="wSendBtn" onclick="sendOpen()" title="Gửi file đã chọn cho AI: chọn Gộp-chia-chunk hoặc Tuần tự trong hộp thoại">Gửi AI →</button>
 <button class="icon-btn" onclick="cancelTl()" title="Hủy phiên đang dịch: cắt cả request đang bay, không ghi file, nháp giữ trên editor để copy"><svg viewBox="0 0 16 16" width="16" height="16"><rect x="5" y="5" width="6" height="6" fill="currentColor" stroke="none"/></svg></button>
 <button class="icon-btn" onclick="retryTl()" title="Dịch lại: dịch lại toàn bộ file đang mở từ chunk đầu (không resume), kết quả mới hiện trên editor, bấm Lưu để ghi đè"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M13 8a5 5 0 11-1.6-3.6M13 1v4h-4"/></svg></button>
 <button class="icon-btn" onclick="clearTl()" title="Xóa trắng & dịch lại từ đầu như Dịch lại"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 8a5 5 0 101.6-3.6M3 1v4h4"/></svg></button></span>
@@ -75,6 +75,16 @@
 <label title="Bật: file lỗi được ghi nhận và bỏ qua, tiếp tục file sau"><input type="checkbox" id="sendSkipErr"> Bỏ qua file lỗi (chỉ chế độ tuần tự)</label>
 <div class="row"><button class="btn" onclick="sendDlg.close()">Hủy bỏ</button>
 <button class="btn pri" onclick="sendGo()">Gửi →</button></div>
+</dialog>
+<dialog id="toolDlg" aria-labelledby="toolDlgT">
+<h3 id="toolDlgT">🧰 Công cụ plugin — <span id="toolScope"></span></h3>
+<div class="row"><label>Chuyển từ <select id="toolSide"><option value="sources">Nguồn</option><option value="results">Kết quả</option></select></label>
+<label>sang <select id="toolTarget"><option value="txt">TXT</option><option value="md">Markdown</option><option value="html">HTML</option></select></label></div>
+<div class="row"><label>Tiêu đề sách (EPUB) <input id="toolTitle" size="30"></label>
+<label>Tác giả <input id="toolAuthor" size="20"></label></div>
+<div id="toolBody"></div>
+<p id="toolResult"></p>
+<div class="row"><button class="btn" onclick="toolDlg.close()" aria-label="Đóng công cụ">Đóng</button></div>
 </dialog>
 <p id="wMsg"></p>
 <p id="wProg" style="color:var(--text-muted)"></p>
@@ -225,6 +235,10 @@
 <label>Response timeout (giây) <input id="sTimeout" type="number" min="10"></label>
 <button class="btn" onclick="savePrefs()">Lưu prefs</button></div>
 </div>
+<div class="card"><h3>E. Plugin công cụ</h3>
+<p class="f7">Bật/tắt global, hiệu lực ngay không cần restart. Plugin tắt biến mất khỏi dialog 🧰 Công cụ.</p>
+<div id="plugList"></div>
+</div>
 </section>
 </main>
 <script src="js/app.js" defer></script>
@@ -236,6 +250,7 @@
 <script src="js/docs.js" defer></script>
 <script src="js/findreplace.js" defer></script>
 <script src="js/prompts.js" defer></script>
+<script src="js/tools.js" defer></script>
 <script src="js/settings.js" defer></script>
 <script src="js/init.js" defer></script>
 </body>

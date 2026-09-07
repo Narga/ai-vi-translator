@@ -1,4 +1,4 @@
-listProjects().then(listFiles);loadMeta().then(loadProvDetail);
+listProjects().then(listFiles);loadMeta().then(loadProvDetail);loadPluginToggles();
 $('wProj').onchange=()=>{_wsSrc=null;_wsRes=null;_sel.clear();
 Object.assign(_flt,{sortBy:'name',sortOrder:'asc',keyword:''});
 const kw=$('fltKw');if(kw)kw.value='';listFiles();};

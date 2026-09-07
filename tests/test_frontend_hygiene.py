@@ -146,6 +146,26 @@ def test_workspace_toolbar_regroup():
     assert "js/batch.js" in html  # helper skip dùng chung
 
 
+def test_tools_wiring_and_safety():
+    import re as _re
+    html = INDEX_HTML.read_text(encoding="utf-8")
+    assert 'id="wToolBtn"' in html and "openToolDlg()" in html
+    assert 'id="toolDlg"' in html and 'aria-labelledby="toolDlgT"' in html
+    assert 'aria-label="Đóng công cụ"' in html
+    for i in ("toolBody", "toolSide", "toolTarget", "toolTitle",
+              "toolAuthor", "toolScope", "toolResult", "plugList"):
+        assert f'id="{i}"' in html, f"thiếu #{i} trong HTML"
+    assert "js/tools.js" in html
+    s = _src("tools.js")
+    assert "document.createElement" in s and ".textContent" in s
+    non_empty = [m for m in _re.findall(r"\.innerHTML\s*=\s*([^;]+);", s)
+                 if m.strip() not in ("''", '""')]
+    assert not non_empty, f"tools.js gán innerHTML không rỗng: {non_empty}"
+    assert "window.open" not in s and "_blank" not in s  # không tab mới
+    assert "disabled" in s  # render cả nhóm plugin tắt (bật lại được)
+    assert "loadPluginToggles()" in open(JS_DIR / "init.js").read()
+
+
 def test_diff_wiring_and_safety():
     import re as _re
     html = INDEX_HTML.read_text(encoding="utf-8")
