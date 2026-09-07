@@ -1,0 +1,55 @@
+"""Plugin Chuyển đổi định dạng: 6 chiều txt/md/html trên file của 1 project."""
+
+from core.convert import CONVERTERS
+from core.fileops import atomic_write_text, guard_name, read_text_strict, unique_name
+
+TARGETS = ("txt", "md", "html")
+
+
+def _convert_action(ctx, payload):
+    files = payload.get("files") or []
+    side = payload.get("side", "sources")
+    target = (payload.get("target") or "").lower()
+    if side not in ("sources", "results"):
+        raise ValueError("side phải là sources|results")
+    if target not in TARGETS:
+        raise ValueError("target phải là txt|md|html")
+    src_dir = ctx["sources"] if side == "sources" else ctx["results"]
+    converted, skipped, errors = [], [], {}
+    for name in files:
+        raw = name if isinstance(name, str) else repr(name)  # fallback khi tên xấu
+        clean = None
+        try:
+            clean = guard_name(name)
+            src_ext = clean.rsplit(".", 1)[-1].lower() if "." in clean else ""
+            if src_ext == target:
+                raise ValueError("đã đúng định dạng, không cần chuyển")
+            fn = CONVERTERS.get((src_ext, target))
+            if fn is None:
+                raise ValueError(f"không chuyển được .{src_ext} → .{target}")
+            text = read_text_strict(src_dir / clean)  # binary → ValueError → skipped
+        except ValueError as e:
+            if "UTF-8" in str(e):
+                skipped.append(clean if clean is not None else raw)
+            else:
+                errors[clean if clean is not None else raw] = str(e)
+            continue
+        new_name = unique_name(src_dir, clean.rsplit(".", 1)[0] + "." + target)
+        atomic_write_text(src_dir / new_name, fn(text))
+        converted.append({"old": clean, "new": new_name})
+    return {"converted": converted, "skipped": skipped, "errors": errors}
+
+
+PLUGIN = {
+    "id": "convert",
+    "name": "Chuyển đổi định dạng",
+    "description": "Chuyển file txt/md/html qua lại (6 chiều), lưu cạnh file gốc.",
+    "version": "1.0",
+    "actions": {
+        "convert": {
+            "label": "Chuyển đổi",
+            "description": "files[] + side + target → file mới đổi ext",
+            "handler": _convert_action,
+        },
+    },
+}

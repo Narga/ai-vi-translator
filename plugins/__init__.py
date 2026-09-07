@@ -1,0 +1,89 @@
+"""Cơ chế plugin tối giản.
+Quy ước: 1 plugin = 1 module trong gói này, khai báo PLUGIN:
+  {"id","name","description","version",
+   "actions": {action: {"label","description","handler"}}}
+handler(ctx, payload) -> dict; raise ValueError -> 400 {"error"}.
+Bật/tắt: config/plugins.json {"<id>": bool} (thiếu key = bật với built-in).
+Hot-toggle: load_plugins() đọc config mỗi lần gọi → hiệu lực NGAY, không restart.
+Registry tĩnh: chỉ module trong _REGISTRY mới được load, check enabled
+TRƯỚC khi import → plugin tắt không chạy code cấp module.
+"""
+import importlib
+import json
+from pathlib import Path
+
+# (module, plugin-id, tên hiển thị). Plugin mới chưa có mặt ở đây mặc định KHÔNG load.
+_REGISTRY = (
+    ("convert", "convert", "Chuyển đổi định dạng"),
+    ("epub", "epub", "Đóng sách EPUB"),
+)
+
+_CONFIG = Path(__file__).resolve().parent.parent / "config" / "plugins.json"
+
+
+def _enabled_map():
+    try:
+        d = json.loads(_CONFIG.read_text(encoding="utf-8"))
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def load_plugins():
+    """{id: {"meta": {...json được...}, "actions": {action: handler}}}.
+    Plugin import lỗi → bỏ qua lặng lẽ, không giết cả dàn."""
+    enabled = _enabled_map()
+    out = {}
+    for mod_name, pid, _label in _REGISTRY:
+        if not enabled.get(pid, True):
+            continue  # check TRƯỚC import: tắt là không chạy code module
+        try:
+            m = importlib.import_module(f"plugins.{mod_name}")
+            meta = m.PLUGIN
+            assert set(("id", "name", "actions")) <= set(meta)
+            assert meta["id"] == pid  # registry và PLUGIN.id phải khớp
+        except (ImportError, AttributeError, AssertionError):
+            continue
+        out[pid] = {
+            "meta": {
+                "id": meta["id"],
+                "name": meta.get("name", meta["id"]),
+                "description": meta.get("description", ""),
+                "version": meta.get("version", "1.0"),
+                "actions": {
+                    a: {"label": v.get("label", a),
+                        "description": v.get("description", "")}
+                    for a, v in meta["actions"].items()
+                },
+            },
+            "actions": {a: v["handler"] for a, v in meta["actions"].items()},
+        }
+    return out
+
+
+def list_status():
+    """Contract cho GET /api/plugins:
+    {"plugins": [...bật...], "disabled": [{id, name}]}.
+    Tên plugin tắt lấy từ registry tĩnh — không import module đã tắt."""
+    loaded = load_plugins()
+    on = set(loaded)
+    return {
+        "plugins": [{"id": pid, **p["meta"]} for pid, p in sorted(loaded.items())],
+        "disabled": [{"id": pid, "name": label} for _, pid, label in _REGISTRY
+                     if pid not in on],
+    }
+
+
+def set_enabled(pid: str, on: bool) -> dict:
+    from core.fileops import guard_name  # import muộn, tránh circular
+    guard_name(pid)
+    try:
+        d = json.loads(_CONFIG.read_text(encoding="utf-8"))
+        if not isinstance(d, dict):
+            d = {}
+    except (OSError, ValueError):
+        d = {}
+    d[pid] = bool(on)
+    _CONFIG.parent.mkdir(parents=True, exist_ok=True)
+    _CONFIG.write_text(json.dumps(d, ensure_ascii=False, indent=2), encoding="utf-8")
+    return {"id": pid, "enabled": bool(on)}
