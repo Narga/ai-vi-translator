@@ -1,0 +1,104 @@
+"""Test route plugin generic: list/toggle/action/download. Workspace/db/config tmp."""
+
+import json
+import threading
+import urllib.request
+from http.server import ThreadingHTTPServer
+
+import pytest
+
+import main as server
+from core.app_db import get_db as real_get_db
+from core.file_handler import SafeFileHandler as RealHandler
+
+
+@pytest.fixture()
+def app(tmp_path, monkeypatch):
+    ws = tmp_path / "workspace"
+    monkeypatch.setattr(server, "SafeFileHandler", lambda: RealHandler(ws))
+    monkeypatch.setattr(server, "get_db", lambda: real_get_db(tmp_path / "app.db"))
+    import core.app_db as app_db_mod
+    monkeypatch.setattr(app_db_mod, "get_db", lambda db_path=None: real_get_db(tmp_path / "app.db"))
+    monkeypatch.setattr(server, "log_run", lambda *a, **k: None)
+    import plugins
+    monkeypatch.setattr(plugins, "_CONFIG", tmp_path / "plugins.json")
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
+    t = threading.Thread(target=srv.serve_forever, daemon=True)
+    t.start()
+    yield f"http://127.0.0.1:{srv.server_address[1]}"
+    srv.shutdown()
+
+
+def call(base, method, path, body=None):
+    data = json.dumps(body).encode() if body is not None else None
+    req = urllib.request.Request(base + path, data=data, method=method,
+                                 headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req) as r:
+            return r.status, dict(r.headers), r.read()
+    except urllib.error.HTTPError as e:
+        return e.code, dict(e.headers), e.read()
+
+
+def setup_proj(app):
+    assert call(app, "POST", "/api/projects", {"slug": "Sach"})[0] == 200
+    req = urllib.request.Request(
+        app + "/api/projects/Sach/upload?side=results&filename=c1.md",
+        data="# Một\nNội dung.".encode(), method="POST")
+    with urllib.request.urlopen(req):
+        pass
+
+
+def test_list_and_toggle(app):
+    s, _, b = call(app, "GET", "/api/plugins")
+    d = json.loads(b)
+    assert s == 200 and {p["id"] for p in d["plugins"]} == {"convert", "epub"}
+    assert d["disabled"] == []
+    s, _, _ = call(app, "PUT", "/api/plugins/epub", {"enabled": False})
+    assert s == 200
+    d = json.loads(call(app, "GET", "/api/plugins")[2])
+    assert [p["id"] for p in d["plugins"]] == ["convert"]
+    assert d["disabled"] == [{"id": "epub", "name": "Đóng sách EPUB"}]
+    assert call(app, "PUT", "/api/plugins/epub", {"enabled": True})[0] == 200
+    assert call(app, "PUT", "/api/plugins/..", {"enabled": True})[0] == 400
+
+
+def test_convert_action_via_route(app):
+    setup_proj(app)
+    s, _, b = call(app, "POST", "/api/plugins/convert/convert",
+                   {"project": "Sach", "files": ["c1.md"],
+                    "side": "results", "target": "txt"})
+    assert s == 200
+    assert json.loads(b)["converted"] == [{"old": "c1.md", "new": "c1.txt"}]
+    s, _, b = call(app, "POST", "/api/plugins/convert/convert",
+                   {"project": "Sach", "files": ["c1.txt"],
+                    "side": "results", "target": "txt"})
+    assert s == 200  # lỗi per-file nằm trong errors, không phải 400 cả request
+    assert "đã đúng định dạng" in json.loads(b)["errors"]["c1.txt"]
+    assert call(app, "POST", "/api/plugins/khongco/convert", {"project": "Sach"})[0] == 404
+
+
+def test_disabled_plugin_action_404(app):
+    setup_proj(app)
+    call(app, "PUT", "/api/plugins/convert", {"enabled": False})
+    s, _, _ = call(app, "POST", "/api/plugins/convert/convert",
+                   {"project": "Sach", "files": [], "target": "txt"})
+    assert s == 404  # hot-toggle: tắt là 404 ngay, không restart
+    call(app, "PUT", "/api/plugins/convert", {"enabled": True})
+
+
+def test_epub_build_download_traversal(app):
+    setup_proj(app)
+    s, _, b = call(app, "POST", "/api/plugins/epub/build", {"project": "Sach"})
+    d = json.loads(b)
+    assert s == 200 and d["chapters"] == 1 and d["path"] == "assets/Sach.epub"
+    fname = d["path"].split("/")[-1]
+    s, h, b = call(app, "GET", f"/api/plugins/epub/download?project=Sach&file={fname}")
+    assert s == 200 and h.get("Content-Type") == "application/epub+zip"
+    assert b[:2] == b"PK"
+    assert call(app, "GET", "/api/plugins/epub/download?project=Sach&file=../x.epub")[0] == 400
+    assert call(app, "GET", "/api/plugins/epub/download?project=Sach&file=a.txt")[0] == 400
+    call(app, "PUT", "/api/plugins/epub", {"enabled": False})
+    assert call(app, "GET",
+                f"/api/plugins/epub/download?project=Sach&file={fname}")[0] == 404
+    call(app, "PUT", "/api/plugins/epub", {"enabled": True})

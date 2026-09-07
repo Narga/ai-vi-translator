@@ -24,4 +24,5 @@ config/keys.json
 config/providers.json
 config/providers.json.bak
 config/providers.json.tmp
+config/plugins.json
 workspace/

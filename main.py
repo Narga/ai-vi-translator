@@ -295,6 +295,18 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _send_file(self, path: Path, filename: str):
+        ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
+        ctype = "application/epub+zip" if ext == "epub" else "application/zip"
+        safe = filename.replace('"', "%22")  # guard_name cho phép " → quote
+        raw = Path(path).read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(raw)))
+        self.send_header("Content-Disposition", f'attachment; filename="{safe}"')
+        self.end_headers()
+        self.wfile.write(raw)
+
     # ---- GET ----
     def do_GET(self):
         u = urllib.parse.urlparse(self.path)
@@ -303,6 +315,30 @@ class Handler(BaseHTTPRequestHandler):
 
         if u.path == "/api/health":
             return self._json({"ok": True, "version": "3.1.0", "started_at": _STARTED_AT})
+
+        if u.path == "/api/plugins":
+            from plugins import list_status
+            return self._json(list_status())
+
+        if u.path.startswith("/api/plugins/") and u.path.endswith("/download"):
+            pid = urllib.parse.unquote(u.path[len("/api/plugins/"):-len("/download")].strip("/"))
+            slug, fname = q.get("project", [""])[0], q.get("file", [""])[0]
+            from core.fileops import guard_name
+            from plugins import load_plugins
+            try:
+                if pid not in load_plugins():
+                    return self._err("Plugin không tồn tại hoặc đang tắt", 404)
+                pdir = fh.get_project_dir(slug)  # ValueError slug xấu → 400
+                clean = guard_name(fname)
+                if "." not in clean or clean.rsplit(".", 1)[-1].lower() not in ("epub", "zip"):
+                    return self._err("Chỉ tải file .epub/.zip do plugin sinh ra")
+                target = (pdir / "assets" / clean).resolve()
+                target.relative_to((pdir / "assets").resolve())  # ValueError → 400
+                if not target.is_file():
+                    return self._err("File không tồn tại", 404)
+                return self._send_file(target, clean)
+            except ValueError as e:
+                return self._err(str(e))
 
         if u.path == "/api/history":
             try:
@@ -521,6 +557,29 @@ class Handler(BaseHTTPRequestHandler):
     # ---- POST ----
     def do_POST(self):
         u = urllib.parse.urlparse(self.path)
+
+        m = re.match(r"^/api/plugins/([^/]+)/([^/]+)$", u.path)
+        if m:
+            from plugins import load_plugins
+            data = self._body_json()
+            if data is None:
+                return self._err("JSON không hợp lệ")
+            plug = load_plugins().get(urllib.parse.unquote(m.group(1)))
+            fn = (plug or {}).get("actions", {}).get(urllib.parse.unquote(m.group(2)))
+            if fn is None:
+                return self._err("Plugin/action không tồn tại hoặc đang tắt", 404)
+            try:
+                fh = SafeFileHandler()
+                pdir = fh.get_project_dir((data.get("project") or "").strip())
+                ctx = {"slug": (data.get("project") or "").strip(), "project_dir": pdir,
+                       "sources": pdir / "sources", "results": pdir / "results",
+                       "assets": pdir / "assets"}
+                return self._json(fn(ctx, data))
+            except ValueError as e:
+                return self._err(str(e))
+            except Exception as e:  # lỗi lạ (OSError/disk…) → 500, không treo
+                logger.exception("plugin action lỗi")
+                return self._err(f"Plugin lỗi nội bộ: {e}", 500)
 
         if u.path == "/api/projects":
             data = self._body_json()
@@ -854,6 +913,18 @@ class Handler(BaseHTTPRequestHandler):
     # ---- PUT ----
     def do_PUT(self):
         u = urllib.parse.urlparse(self.path)
+
+        m = re.match(r"^/api/plugins/([^/]+)$", u.path)
+        if m:
+            from plugins import set_enabled
+            data = self._body_json()
+            if data is None:
+                return self._err("JSON không hợp lệ")
+            try:
+                return self._json(set_enabled(urllib.parse.unquote(m.group(1)),
+                                              bool(data.get("enabled"))))
+            except ValueError as e:
+                return self._err(str(e))
 
         if u.path.startswith("/api/prompts/"):
             name = urllib.parse.unquote(u.path[len("/api/prompts/"):])
