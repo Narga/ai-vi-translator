@@ -63,7 +63,7 @@ FILE & CẤU HÌNH (LOCAL)
 ### C. Tiện Ích Mở Rộng (Chuyển sang các Phase tiếp theo)
 * Quản lý `assets/` riêng của từng dự án & `assets/glossary.txt` $\to$ Chuyển sang **Phase 3** (đường dẫn chuẩn duy nhất: `workspace/projects/{slug}/assets/glossary.txt`).
 * Tìm kiếm & thay thế hàng loạt, so sánh Diff chi tiết $\to$ Chuyển sang **Phase 3**.
-* Công cụ đóng gói EPUB & chuyển đổi 2 chiều $\to$ Chuyển sang **Phase 4**.
+* Công cụ đóng gói EPUB & chuyển đổi 2 chiều $\to$ **Phase 5** (plugin thật: `plugins/convert.py`, `plugins/epub.py` trên `core/convert.py`; spec chuẩn duy nhất: `docs/20_*`).
 * Checkpoint lưu tạm từng chunk $\to$ Chuyển sang **ROADMAP** (chỉ làm khi thực sự có nhu cầu).
 * OCR $\to$ **TẠM HOÃN sang ROADMAP §6** (dùng công cụ ngoài; input của tool chỉ nhận text/md/html).
 
@@ -103,7 +103,7 @@ FILE & CẤU HÌNH (LOCAL)
 1. **Explicit, không fallback ngầm**: Mọi lượt gọi chỉ rõ `provider id + model` (CLI `--provider/--model`, WebUI dropdown từ danh sách live). Lỗi thì dừng, không tự đổi model khác. Model không hardcode — lấy động từ API nhà cung cấp (`providers.json` SSOT, docs/06).
 2. **Key theo provider**: `gemini_keys` và `openai_compat_keys` độc lập, cùng dùng `KeyRotator`.
 3. **app.db từ Phase 1**: Chỉ index + log (`projects/files/runs`). Không bảng `chunks/checkpoints` cho tới khi ROADMAP kích hoạt.
-4. **Mở rộng bằng quy ước, không framework plugin**: Prompt mới = thêm file `prompts/*.txt`; tool mới = thêm file `tools/*.py` chạy độc lập; provider mới = thêm file `core/*_client.py` theo interface `AIClient`. Không hệ thống nạp plugin động, không sandbox trong Phase 1/2.
+4. **Mở rộng bằng quy ước, không framework nặng**: Prompt mới = thêm file `prompts/*.txt`; plugin công cụ (convert, EPUB, …) = thêm module `plugins/*.py` khai báo `PLUGIN`, đăng ký vào registry tĩnh trong `plugins/__init__.py`, bật/tắt global qua `config/plugins.json` (chi tiết: `docs/20_*`); provider mới = thêm file `core/*_client.py` theo interface `AIClient`. Không marketplace, không sandbox, không hot-reload code plugin trong Phase 5.
 
 ---
 

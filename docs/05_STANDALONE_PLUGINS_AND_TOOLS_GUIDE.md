@@ -220,14 +220,14 @@ Theo yêu cầu, tính năng này được **tinh giản và tích hợp trực 
 
 ---
 
-## 5. ĐÁNH GIÁ HỖ TRỢ PLUGIN (CHỐT v2.3: QUY ƯỚC, KHÔNG FRAMEWORK)
+## 5. ĐÁNH GIÁ HỖ TRỢ PLUGIN (CHỐT v2.3, NÂNG LÊN PLUGIN THẬT Ở PHASE 5)
 
-**Kết luận**: Không xây hệ thống plugin động (entry-points/sandbox/marketplace) ở Phase 1/2 — quá nặng cho tool single-user. Mở rộng bằng 3 quy ước có sẵn, ai biết Python cơ bản cũng thêm được:
+**Kết luận (cập nhật Phase 5 — spec chuẩn duy nhất: `docs/20_*`)**: Không xây marketplace/sandbox/hot-reload code — quá nặng cho tool single-user. Mở rộng bằng quy ước + registry tĩnh tối giản (`plugins/__init__.py` + `config/plugins.json` bật/tắt global):
 
 | Loại mở rộng | Quy ước | Ví dụ |
 |---|---|---|
 | Prompt mới | Thêm file `prompts/<ten>.txt` chứa `{{source_text}}` (+ `{{glossary_terms}}` nếu cần) | `qa_polish_tien_hiep.txt` |
-| Tool độc lập | Thêm file `tools/<ten>_tool.py` chạy `python tools/<ten>_tool.py ...`, chỉ dùng stdlib | `epub_tool.py` |
+| Plugin công cụ | Thêm module `plugins/<ten>.py` khai báo `PLUGIN`, đăng ký `_REGISTRY`, bật/tắt qua `config/plugins.json` | `convert.py`, `epub.py` |
 | Provider AI mới | Thêm file `core/<ten>_client.py` implement `AIClient.translate_chunk(prompt)`, tái dùng `KeyRotator` | `openai_client.py` |
 
-Khi nào mới cần framework thật: có ≥5 providers hoặc tool cần UI riêng → khi đó thêm `tools/manifest.json` + loader `importlib` ~20 dòng (Phase 5, chưa làm).
+> CLI độc lập `tools/epub_tool.py` là di sản dự án cũ — **bỏ hẳn** theo quyết định user (docs/20). Mọi tương tác plugin qua WebUI + API generic (`/api/plugins/...`).
