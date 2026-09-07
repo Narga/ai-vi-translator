@@ -1,11 +1,13 @@
-"""Unit plugins/: registry bật/tắt + action convert (config tmp, không chạm thật)."""
+"""Unit plugins/: registry bật/tắt + action convert/epub (config tmp, không chạm thật)."""
 
 import json
+import zipfile
 
 import pytest
 
 import plugins
 from plugins import list_status, load_plugins, set_enabled
+from plugins.epub import SimpleEpubPacker, _build_action, _natural_key, _xml_safe_body
 
 
 @pytest.fixture
@@ -37,7 +39,7 @@ def test_registry_loads_enabled_only(cfg_tmp):
 def test_registry_missing_key_means_on(cfg_tmp):
     if cfg_tmp.exists():
         cfg_tmp.unlink()
-    assert "convert" in load_plugins()  # epub bổ sung ở Commit C
+    assert set(load_plugins()) == {"convert", "epub"}
 
 
 def test_registry_broken_module_skipped(cfg_tmp, monkeypatch):
@@ -49,8 +51,8 @@ def test_registry_broken_module_skipped(cfg_tmp, monkeypatch):
 def test_list_status_disabled_group(cfg_tmp):
     cfg_tmp.write_text(json.dumps({"convert": False}), encoding="utf-8")
     st = list_status()
-    assert "convert" not in [p["id"] for p in st["plugins"]]
-    assert {"id": "convert", "name": "Chuyển đổi định dạng"} in st["disabled"]
+    assert [p["id"] for p in st["plugins"]] == ["epub"]
+    assert st["disabled"] == [{"id": "convert", "name": "Chuyển đổi định dạng"}]
 
 
 def test_set_enabled_roundtrip(cfg_tmp):
@@ -94,3 +96,65 @@ def test_convert_action_bad_side_target(tmp_path):
         plugins.convert._convert_action(ctx, {"files": [], "side": "x", "target": "txt"})
     with pytest.raises(ValueError):
         plugins.convert._convert_action(ctx, {"files": [], "target": "pdf"})
+
+
+def test_natural_key_mixed_names_no_crash():
+    names = ["chuong_10.md", "a1", "aa", "1a", "chuong_2.md"]
+    assert sorted(names, key=_natural_key) == ["1a", "a1", "aa", "chuong_2.md", "chuong_10.md"]
+
+
+def test_xml_safe_body_patches_void_and_amp():
+    out = _xml_safe_body('<p>A & B</p><script>x()</script><br><img src="a">')
+    assert "<script>" not in out
+    assert "<br/>" in out
+    assert '<img src="a"/>' in out
+    assert "A &amp; B" in out
+    import xml.etree.ElementTree as ET
+    ET.fromstring(f"<body>{out}</body>")  # vá xong phải parse được
+
+
+def test_epub_build_mimetype_first_and_opf_parses(tmp_path):
+    import xml.etree.ElementTree as ET
+    out = tmp_path / "sach.epub"
+    n = SimpleEpubPacker("Sách test", "Tác giả").build(
+        [("c1.md", ".md", "# Một\nNội dung **đậm**."),
+         ("c2.txt", ".txt", "Hai\nNội dung."),
+         ("c3.html", ".html", "<html><body><p>Ba & lẻ</p><script>evil()</script></body></html>")],
+        out)
+    assert n == 3
+    z = zipfile.ZipFile(out)
+    assert z.namelist()[0] == "mimetype"  # PHẢI đầu tiên
+    assert z.getinfo("mimetype").compress_type == zipfile.ZIP_STORED  # không nén
+    opf = ET.fromstring(z.read("OEBPS/content.opf"))
+    assert len(opf.findall(".//{http://www.idpf.org/2007/opf}itemref")) == 3  # spine = số file
+    ch1 = z.read("OEBPS/chapter_001.xhtml").decode("utf-8")
+    assert ch1.count("<h1>") == 1  # QA II.3: body md có <h1> → không chèn thêm
+    ch3 = z.read("OEBPS/chapter_003.xhtml").decode("utf-8")
+    assert "evil()" not in ch3
+    ET.fromstring(z.read("OEBPS/toc.ncx"))
+
+
+def test_epub_build_action_defaults_and_order(tmp_path):
+    ctx = _ctx(tmp_path)
+    (ctx["results"] / "chuong_10.md").write_text("# Mười", encoding="utf-8")
+    (ctx["results"] / "chuong_2.md").write_text("# Hai", encoding="utf-8")
+    (ctx["results"] / "anh.png").write_bytes(b"\x89PNG-binary")
+    r = _build_action(ctx, {})
+    assert r == {"path": "assets/demo.epub", "chapters": 2}  # natural sort, binary bỏ qua
+    z = zipfile.ZipFile(ctx["assets"] / "demo.epub")
+    ch1 = z.read("OEBPS/chapter_001.xhtml").decode("utf-8")
+    assert "Hai" in ch1  # chuong_2 trước chuong_10
+    assert not list(ctx["assets"].glob("*.tmp"))  # không sót file tmp
+
+
+def test_epub_build_action_user_order_kept_and_empty(tmp_path):
+    ctx = _ctx(tmp_path)
+    (ctx["results"] / "b.md").write_text("# B", encoding="utf-8")
+    (ctx["results"] / "a.md").write_text("# A", encoding="utf-8")
+    r = _build_action(ctx, {"files": ["b.md", "a.md"], "title": "T", "author": "TG"})
+    assert r["chapters"] == 2
+    z = zipfile.ZipFile(ctx["assets"] / "demo.epub")
+    assert ">B</h1>" in z.read("OEBPS/chapter_001.xhtml").decode("utf-8")  # giữ thứ tự user
+    (tmp_path / "trong").mkdir()
+    with pytest.raises(ValueError, match="không có file text"):
+        _build_action(_ctx(tmp_path / "trong"), {})
