@@ -52,12 +52,12 @@ def setup_proj(app):
 def test_list_and_toggle(app):
     s, _, b = call(app, "GET", "/api/plugins")
     d = json.loads(b)
-    assert s == 200 and {p["id"] for p in d["plugins"]} == {"convert", "epub"}
+    assert s == 200 and {p["id"] for p in d["plugins"]} == {"convert", "epub", "splitmerge"}
     assert d["disabled"] == [] and d["broken"] == []
     s, _, _ = call(app, "PUT", "/api/plugins/epub", {"enabled": False})
     assert s == 200
     d = json.loads(call(app, "GET", "/api/plugins")[2])
-    assert [p["id"] for p in d["plugins"]] == ["convert"]
+    assert [p["id"] for p in d["plugins"]] == ["convert", "splitmerge"]
     assert d["disabled"] == [{"id": "epub", "name": "Đóng sách EPUB"}]
     assert call(app, "PUT", "/api/plugins/epub", {"enabled": True})[0] == 200
     assert call(app, "PUT", "/api/plugins/..", {"enabled": True})[0] == 400
@@ -94,6 +94,20 @@ def test_disabled_plugin_action_404(app):
                    {"project": "Sach", "files": [], "target": "txt"})
     assert s == 404  # hot-toggle: tắt là 404 ngay, không restart
     call(app, "PUT", "/api/plugins/convert", {"enabled": True})
+
+
+def test_split_action_via_route(app):
+    setup_proj(app)
+    s, _, b = call(app, "POST", "/api/plugins/splitmerge/split",
+                   {"project": "Sach", "files": ["c1.md"],
+                    "side": "results", "max_chars": 5})
+    assert s == 200
+    d = json.loads(b)
+    assert d["split"][0]["old"] == "c1.md"
+    assert len(d["split"][0]["new"]) >= 2  # "# Một\nNội dung." (16 chars) chia nhỏ
+    s, _, b = call(app, "POST", "/api/plugins/splitmerge/split",
+                   {"project": "Sach", "files": ["c1.md"], "max_chars": "x"})
+    assert s == 400
 
 
 def test_epub_uses_project_meta_when_title_empty(app, tmp_path):

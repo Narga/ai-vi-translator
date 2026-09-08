@@ -1,4 +1,4 @@
-"""Unit plugins/: registry bật/tắt + action convert/epub (config tmp, không chạm thật)."""
+"""Unit plugins/: registry bật/tắt + action convert/epub/split (config tmp, không chạm thật)."""
 
 import json
 import zipfile
@@ -6,9 +6,11 @@ import zipfile
 import pytest
 
 import plugins
-from plugins import list_status, load_plugins, set_enabled
 from plugins import convert as convert_plugin
+from plugins import list_status, load_plugins, set_enabled
+from plugins import splitmerge
 from plugins.epub import SimpleEpubPacker, _build_action, _natural_key, _xml_safe_body
+from plugins.splitmerge import _split_action
 
 
 @pytest.fixture
@@ -44,7 +46,7 @@ def test_registry_loads_enabled_only(cfg_tmp):
 def test_registry_missing_key_means_on(cfg_tmp):
     if cfg_tmp.exists():
         cfg_tmp.unlink()
-    assert set(load_plugins()) == {"convert", "epub"}
+    assert set(load_plugins()) == {"convert", "epub", "splitmerge"}
     assert load_plugins()["epub"]["meta"]["actions"]["build"]["label"] == "Tạo"  # §17.F2
 
 
@@ -58,7 +60,7 @@ def test_registry_broken_module_skipped(cfg_tmp, monkeypatch):
 def test_list_status_disabled_group(cfg_tmp):
     cfg_tmp.write_text(json.dumps({"convert": False}), encoding="utf-8")
     st = list_status()
-    assert [p["id"] for p in st["plugins"]] == ["epub"]
+    assert [p["id"] for p in st["plugins"]] == ["epub", "splitmerge"]
     assert st["disabled"] == [{"id": "convert", "name": "Chuyển đổi định dạng"}]
     assert st["broken"] == []
 
@@ -203,6 +205,33 @@ def test_epub_build_mimetype_first_and_opf_parses(tmp_path):
     ch3 = z.read("OEBPS/chapter_003.xhtml").decode("utf-8")
     assert "evil()" not in ch3
     ET.fromstring(z.read("OEBPS/toc.ncx"))
+
+
+def test_split_action_names_and_max_invariant(tmp_path):
+    ctx = _ctx(tmp_path)
+    body = "\n\n".join(f"Đoạn {i} " + "nội dung ở đây. " * 40 for i in range(12))
+    (ctx["sources"] / "a.html").write_text(body, encoding="utf-8")
+    out = _split_action(ctx, {"files": ["a.html"], "side": "sources", "max_chars": "2000"})
+    assert len(out["split"]) == 1
+    entry = out["split"][0]
+    assert entry["old"] == "a.html" and len(entry["new"]) == 4
+    assert entry["new"] == ["a_001.html", "a_002.html", "a_003.html", "a_004.html"]
+    for n in entry["new"]:
+        assert len((ctx["sources"] / n).read_text(encoding="utf-8")) <= 2000  # §17.Q3
+    assert out["skipped"] == [] and out["errors"] == {}
+
+
+def test_split_action_bad_max_and_short_and_binary(tmp_path):
+    ctx = _ctx(tmp_path)
+    (ctx["sources"] / "ngan.md").write_text("ngắn", encoding="utf-8")
+    (ctx["sources"] / "bin.md").write_bytes(b"\xff\xfe\x00binary")
+    for bad in ("abc", "0", "-5"):
+        with pytest.raises(ValueError, match="max_chars"):
+            _split_action(ctx, {"files": ["ngan.md"], "max_chars": bad})
+    out = _split_action(ctx, {"files": ["ngan.md", "bin.md", "mat.md"], "max_chars": 2000})
+    assert out["split"] == []  # ngắn hơn max → skip; binary → skip; mất → errors
+    assert out["skipped"] == ["ngan.md", "bin.md"]
+    assert "mat.md" in out["errors"]
 
 
 def test_epub_build_action_defaults_and_order(tmp_path):

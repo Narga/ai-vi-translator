@@ -27,12 +27,15 @@ async function openToolDlg() {
         });
         box.appendChild(sec);
     });
-    // Prefill các field title/author từ info project (endpoint .../info đã có)
+    // Prefill các field title/author từ info project (endpoint .../info đã có),
+    // max_chars mặc định = Chunk Size cấu hình
     try {
         const info = await fetch('/api/projects/' + encodeURIComponent($('wProj').value) + '/info').then(J);
         document.querySelectorAll('#toolBody [data-key="title"]').forEach(el => { if (!el.value) el.value = info.title || ''; });
         document.querySelectorAll('#toolBody [data-key="author"]').forEach(el => { if (!el.value) el.value = info.author || ''; });
     } catch (e) {}
+    const mx = ($('sMax') && $('sMax').value) || 16000;
+    document.querySelectorAll('#toolBody [data-key="max_chars"]').forEach(el => { if (!el.value) el.value = mx; });
     _toolSel = _sel ? [..._sel] : [];
     _toolExpanded = false;
     renderScope();
@@ -108,44 +111,62 @@ function renderScope() {
     }
 }
 async function runToolAction(pid, act) {
-    const body = { project: $('wProj').value, files: _toolSel.slice(),
-        ...toolFieldValues(pid, act) };
-    if (pid === 'convert' && !body.files.length) {
+    const meta = ((_toolPlugins.find(p => p.id === pid) || {}).actions || {})[act] || {};
+    const fixed = { project: $('wProj').value, ...toolFieldValues(pid, act) };
+    const files = _toolSel.slice();
+    if (pid === 'convert' && !files.length) {
         toast('Chọn file trước khi chuyển đổi.', true);
         return; // không bắn request vô nghĩa (§14.P2)
     }
-    toolLog(`▶ ${pid}/${act}: ${body.files.length ? body.files.length + ' file' : 'toàn bộ results/'}`);
-    try {
-        const r = await fetch(`/api/plugins/${encodeURIComponent(pid)}/${encodeURIComponent(act)}`,
-            { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(J);
-        if (r.path) { // plugin sinh file → link tải
-            const a = document.createElement('a');
-            a.href = `/api/plugins/${encodeURIComponent(pid)}/download?project=${encodeURIComponent(body.project)}&file=${encodeURIComponent(r.path.split('/').pop())}`;
-            a.textContent = 'Tải ' + r.path.split('/').pop() + (r.chapters ? ` (${r.chapters} chương)` : '');
-            a.className = 'btn pri';
-            $('toolResult').innerHTML = '';
-            $('toolResult').appendChild(a);
-            toolLog(`Xong: ${r.path}` + (r.chapters ? ` (${r.chapters} chương)` : ''));
-        } else { // convert: render chi tiết từng file (§14.A) thay vì chỉ toast count
-            const lines = (r.converted || []).map(c => `${c.old} → ${c.new}`)
-                .concat((r.deleted || []).map(d => `đã xóa ${d}`))
-                .concat(Object.entries(r.errors || {}).map(([f, e]) => `${f}: LỖI — ${e}`))
-                .concat((r.skipped || []).map(f => `${f}: bỏ qua (không phải text)`));
-            const box = $('toolResult');
-            box.innerHTML = '';
-            const ul = document.createElement('ul');
-            (lines.length ? lines : ['Không có gì để chuyển.']).forEach(t => {
-                const li = document.createElement('li');
-                li.textContent = t;
-                ul.appendChild(li);
-            });
-            box.appendChild(ul);
-            const nErr = Object.keys(r.errors || {}).length;
-            toolLog(`Xong: ${r.converted ? r.converted.length : 0} chuyển` + (nErr ? `, ${nErr} lỗi` : ''), nErr > 0);
-            toast(`Xong: ${r.converted ? r.converted.length : 0} chuyển.`);
+    // per_file: 1 POST/file để log tiến trình dần (§17.F5); ngược lại 1 POST gộp
+    const jobs = (meta.per_file && files.length ? files.map(f => [f]) : [files])
+        .map(fs => ({ ...fixed, files: fs }));
+    toolLog(`▶ ${pid}/${act}: ${files.length ? files.length + ' file' : 'toàn bộ results/'}`);
+    const acc = { converted: [], deleted: [], split: [], skipped: [], errors: {} };
+    let dl = null; // artifact tải về (epub): chỉ có ở gọi gộp
+    for (let i = 0; i < jobs.length; i++) {
+        const body = jobs[i];
+        const tag = jobs.length > 1 ? `[${i + 1}/${jobs.length}] ${body.files[0]}: ` : '';
+        try {
+            const r = await fetch(`/api/plugins/${encodeURIComponent(pid)}/${encodeURIComponent(act)}`,
+                { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(J);
+            if (r.path) { dl = { r, body }; break; }
+            ['converted', 'deleted', 'split', 'skipped'].forEach(k => { (r[k] || []).forEach(x => acc[k].push(x)); });
+            Object.assign(acc.errors, r.errors || {});
+            if (jobs.length > 1) toolLog(tag + 'xong');
+        } catch (e) {
+            acc.errors[body.files[0] || '(chung)'] = e.message;
+            toolLog(tag + `LỖI — ${e.message}`, true);
         }
-        listFiles();
-    } catch (e) { toast(e.message, true); toolLog(`LỖI: ${e.message}`, true); }
+    }
+    if (dl) { // plugin sinh file → link tải
+        const a = document.createElement('a');
+        a.href = `/api/plugins/${encodeURIComponent(pid)}/download?project=${encodeURIComponent(dl.body.project)}&file=${encodeURIComponent(dl.r.path.split('/').pop())}`;
+        a.textContent = 'Tải ' + dl.r.path.split('/').pop() + (dl.r.chapters ? ` (${dl.r.chapters} chương)` : '');
+        a.className = 'btn pri';
+        $('toolResult').innerHTML = '';
+        $('toolResult').appendChild(a);
+        toolLog(`Xong: ${dl.r.path}` + (dl.r.chapters ? ` (${dl.r.chapters} chương)` : ''));
+    } else { // render chi tiết từng file (§14.A) thay vì chỉ toast count
+        const lines = acc.converted.map(c => `${c.old} → ${c.new}`)
+            .concat(acc.deleted.map(d => `đã xóa ${d}`))
+            .concat(acc.split.map(s => `${s.old} → ${s.new.length} phần`))
+            .concat(Object.entries(acc.errors).map(([f, e]) => `${f}: LỖI — ${e}`))
+            .concat(acc.skipped.map(f => `${f}: bỏ qua`));
+        const box = $('toolResult');
+        box.innerHTML = '';
+        const ul = document.createElement('ul');
+        (lines.length ? lines : ['Không có gì để làm.']).forEach(t => {
+            const li = document.createElement('li');
+            li.textContent = t;
+            ul.appendChild(li);
+        });
+        box.appendChild(ul);
+        const nErr = Object.keys(acc.errors).length;
+        toolLog(`Xong: ${acc.converted.length} chuyển, ${acc.split.length} chia` + (nErr ? `, ${nErr} lỗi` : ''), nErr > 0);
+        toast(`Xong: ${acc.converted.length} chuyển, ${acc.split.length} chia.`);
+    }
+    listFiles();
 }
 // --- Khối bật/tắt ở Cài đặt: render cả plugin bật lẫn tắt (contract §12.4) ---
 async function loadPluginToggles() {

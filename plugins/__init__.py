@@ -20,6 +20,7 @@ logger = logging.getLogger(__name__)
 _REGISTRY = (
     ("convert", "convert", "Chuyển đổi định dạng"),
     ("epub", "epub", "Đóng sách EPUB"),
+    ("splitmerge", "splitmerge", "Chia/Ghép file"),
 )
 
 _CONFIG = Path(__file__).resolve().parent.parent / "config" / "plugins.json"
