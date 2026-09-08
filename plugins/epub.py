@@ -119,10 +119,10 @@ def _build_action(ctx, payload):
     if not chapters:
         raise ValueError("không có file text nào để đóng sách")
     slug = ctx["slug"]
-    # title/author do frontend prefill từ GET .../info gửi kèm payload;
-    # backend chỉ fallback slug (SafeFileHandler KHÔNG có get_info).
-    title = payload.get("title") or slug
-    author = payload.get("author") or ""
+    # title/author: payload (frontend prefill) → meta project từ route (§14.P1) → slug.
+    # SafeFileHandler KHÔNG có get_info — không tự mở DB trong plugin.
+    title = payload.get("title") or ctx.get("project_title") or slug
+    author = payload.get("author") or ctx.get("project_author") or ""
     out_name = unique_name(ctx["assets"], f"{slug}.epub")
     # Atomic: build ra .tmp rồi os.replace — crash không để lại zip nửa vời.
     tmp = ctx["assets"] / (out_name + ".tmp")

@@ -194,3 +194,27 @@ def test_epub_build_action_user_order_kept_and_empty(tmp_path):
     # file ghi trong files[] nhưng đã mất trước khi đọc → bỏ qua, không FileNotFoundError
     with pytest.raises(ValueError, match="không có file text"):
         _build_action(ctx, {"files": ["da-xoa.md"]})
+
+
+def test_epub_build_action_project_meta_fallback(tmp_path):
+    ctx = _ctx(tmp_path)
+    (ctx["results"] / "c1.md").write_text("# Một", encoding="utf-8")
+    # payload trống + ctx có meta từ route (§14.P1) → dùng meta, không phải slug
+    ctx["project_title"] = "Truyện Test"
+    ctx["project_author"] = "Tác Giả"
+    r = _build_action(ctx, {"title": "", "author": ""})
+    assert r["chapters"] == 1
+    z = zipfile.ZipFile(ctx["assets"] / "demo.epub")
+    opf = z.read("OEBPS/content.opf").decode("utf-8")
+    assert "<dc:title>Truyện Test</dc:title>" in opf
+    assert "<dc:creator>Tác Giả</dc:creator>" in opf
+    # payload thắng meta; thiếu cả hai → fallback slug
+    r = _build_action(ctx, {"title": "Tay", "author": ""})
+    opf = zipfile.ZipFile(ctx["assets"] / r["path"].split("/")[-1]).read(
+        "OEBPS/content.opf").decode("utf-8")
+    assert "<dc:title>Tay</dc:title>" in opf
+    del ctx["project_title"], ctx["project_author"]
+    r = _build_action(ctx, {})
+    opf = zipfile.ZipFile(ctx["assets"] / r["path"].split("/")[-1]).read(
+        "OEBPS/content.opf").decode("utf-8")
+    assert "<dc:title>demo</dc:title>" in opf  # fallback slug

@@ -572,10 +572,17 @@ class Handler(BaseHTTPRequestHandler):
                 return self._err("Plugin/action không tồn tại hoặc đang tắt", 404)
             try:
                 fh = SafeFileHandler()
-                pdir = fh.get_project_dir((data.get("project") or "").strip())
-                ctx = {"slug": (data.get("project") or "").strip(), "project_dir": pdir,
+                slug = (data.get("project") or "").strip()
+                pdir = fh.get_project_dir(slug)
+                con = get_db()  # enrich meta cho plugin (§14.P1); thiếu row → ""
+                row = con.execute("SELECT title, author FROM projects WHERE slug=?",
+                                  (slug,)).fetchone()
+                con.close()
+                ctx = {"slug": slug, "project_dir": pdir,
                        "sources": pdir / "sources", "results": pdir / "results",
-                       "assets": pdir / "assets"}
+                       "assets": pdir / "assets",
+                       "project_title": (row[0] or "") if row else "",
+                       "project_author": (row[1] or "") if row else ""}
                 return self._json(fn(ctx, data))
             except ValueError as e:
                 return self._err(str(e))

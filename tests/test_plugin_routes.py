@@ -96,6 +96,24 @@ def test_disabled_plugin_action_404(app):
     call(app, "PUT", "/api/plugins/convert", {"enabled": True})
 
 
+def test_epub_uses_project_meta_when_title_empty(app, tmp_path):
+    assert call(app, "POST", "/api/projects",
+                {"slug": "Sach2", "title": "Truyện Meta", "author": "TG Meta"})[0] == 200
+    req = urllib.request.Request(
+        app + "/api/projects/Sach2/upload?side=results&filename=c1.md",
+        data="# Một".encode(), method="POST")
+    with urllib.request.urlopen(req):
+        pass
+    s, _, b = call(app, "POST", "/api/plugins/epub/build",
+                   {"project": "Sach2", "title": "", "author": ""})
+    assert s == 200
+    import zipfile
+    epub = tmp_path / "workspace" / "projects" / "Sach2" / "assets" / "Sach2.epub"
+    opf = zipfile.ZipFile(epub).read("OEBPS/content.opf").decode("utf-8")
+    assert "<dc:title>Truyện Meta</dc:title>" in opf  # meta DB, không phải slug
+    assert "<dc:creator>TG Meta</dc:creator>" in opf
+
+
 def test_epub_build_download_traversal(app):
     setup_proj(app)
     s, _, b = call(app, "POST", "/api/plugins/epub/build", {"project": "Sach"})
