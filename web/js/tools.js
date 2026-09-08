@@ -4,35 +4,85 @@ async function openToolDlg() {
     _toolPlugins = (await fetch('/api/plugins').then(J)).plugins || [];
     const box = $('toolBody');
     box.innerHTML = '';
+    if ($('toolLog')) $('toolLog').innerHTML = '';
+    if ($('toolResult')) $('toolResult').innerHTML = '';
     if (!_toolPlugins.length) {
         const p = document.createElement('p');
         p.textContent = 'Chưa có plugin nào đang bật (xem Cài đặt → Plugin).';
         box.appendChild(p);
     }
     _toolPlugins.forEach(p => {
+        const sec = document.createElement('section');
         const h = document.createElement('h4');
         h.textContent = p.name;
-        box.appendChild(h);
+        sec.appendChild(h);
         Object.entries(p.actions || {}).forEach(([act, a]) => {
+            (a.fields || []).forEach(f => sec.appendChild(renderToolField(p.id, act, f)));
             const b = document.createElement('button');
-            b.className = 'btn';
+            b.className = 'btn pri';
             b.textContent = a.label || act;
             b.title = a.description || '';
             b.onclick = () => runToolAction(p.id, act);
-            box.appendChild(b);
+            sec.appendChild(b);
         });
+        box.appendChild(sec);
     });
-    // Prefill EPUB từ info project (endpoint .../info đã có)
+    // Prefill các field title/author từ info project (endpoint .../info đã có)
     try {
         const info = await fetch('/api/projects/' + encodeURIComponent($('wProj').value) + '/info').then(J);
-        if ($('toolTitle')) $('toolTitle').value = info.title || '';
-        if ($('toolAuthor')) $('toolAuthor').value = info.author || '';
+        document.querySelectorAll('#toolBody [data-key="title"]').forEach(el => { if (!el.value) el.value = info.title || ''; });
+        document.querySelectorAll('#toolBody [data-key="author"]').forEach(el => { if (!el.value) el.value = info.author || ''; });
     } catch (e) {}
-    const n = _sel ? _sel.size : 0;
     _toolSel = _sel ? [..._sel] : [];
     _toolExpanded = false;
     renderScope();
     toolDlg.showModal();
+}
+// Field theo khai báo meta (§17.F2): text | number (text+inputmode, không spinner) | checkbox | select
+function renderToolField(pid, act, f) {
+    const wrap = document.createElement('label');
+    wrap.textContent = (f.label || f.key) + ' ';
+    let input;
+    if (f.type === 'checkbox') {
+        input = document.createElement('input');
+        input.type = 'checkbox';
+        input.checked = !!f.default;
+    } else if (f.type === 'select') {
+        input = document.createElement('select');
+        (f.options || []).forEach(([v, t]) => {
+            const o = document.createElement('option');
+            o.value = v; o.textContent = t;
+            if (v === f.default) o.selected = true;
+            input.appendChild(o);
+        });
+    } else {
+        input = document.createElement('input');
+        input.type = 'text';
+        if (f.type === 'number') input.inputMode = 'numeric';
+        if (f.default !== undefined && f.default !== null) input.value = f.default;
+    }
+    input.dataset.pid = pid; input.dataset.act = act; input.dataset.key = f.key;
+    wrap.appendChild(input);
+    return wrap;
+}
+function toolFieldValues(pid, act) {
+    const out = {};
+    document.querySelectorAll('#toolBody [data-key]').forEach(el => {
+        if (el.dataset.pid !== pid || el.dataset.act !== act) return;
+        out[el.dataset.key] = el.type === 'checkbox' ? el.checked : el.value;
+    });
+    return out;
+}
+// Log kiểu Nhật ký hệ thống (§17.F5): div + textContent + autoscroll, cap 200 dòng
+function toolLog(msg, isErr) {
+    const t = $('toolLog');
+    if (!t) return;
+    const d = document.createElement('div');
+    if (isErr) d.className = 'err';
+    d.textContent = msg;
+    t.appendChild(d);
+    while (t.children.length > 200) t.removeChild(t.firstChild);
+    t.scrollTop = t.scrollHeight;
 }
 // Scope thu gọn/mở rộng (§17.F1): (+N nữa) là link toggle, render bằng textContent
 let _toolSel = [], _toolExpanded = false;
@@ -58,16 +108,13 @@ function renderScope() {
     }
 }
 async function runToolAction(pid, act) {
-    const body = { project: $('wProj').value, files: _sel ? [..._sel] : [],
-        side: $('toolSide') ? $('toolSide').value : 'sources',
-        target: $('toolTarget') ? $('toolTarget').value : 'md',
-        title: $('toolTitle') ? $('toolTitle').value : '',
-        author: $('toolAuthor') ? $('toolAuthor').value : '',
-        delete_source: $('toolDelete') ? $('toolDelete').checked : false };
+    const body = { project: $('wProj').value, files: _toolSel.slice(),
+        ...toolFieldValues(pid, act) };
     if (pid === 'convert' && !body.files.length) {
         toast('Chọn file trước khi chuyển đổi.', true);
         return; // không bắn request vô nghĩa (§14.P2)
     }
+    toolLog(`▶ ${pid}/${act}: ${body.files.length ? body.files.length + ' file' : 'toàn bộ results/'}`);
     try {
         const r = await fetch(`/api/plugins/${encodeURIComponent(pid)}/${encodeURIComponent(act)}`,
             { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(J);
@@ -78,6 +125,7 @@ async function runToolAction(pid, act) {
             a.className = 'btn pri';
             $('toolResult').innerHTML = '';
             $('toolResult').appendChild(a);
+            toolLog(`Xong: ${r.path}` + (r.chapters ? ` (${r.chapters} chương)` : ''));
         } else { // convert: render chi tiết từng file (§14.A) thay vì chỉ toast count
             const lines = (r.converted || []).map(c => `${c.old} → ${c.new}`)
                 .concat((r.deleted || []).map(d => `đã xóa ${d}`))
@@ -92,10 +140,12 @@ async function runToolAction(pid, act) {
                 ul.appendChild(li);
             });
             box.appendChild(ul);
+            const nErr = Object.keys(r.errors || {}).length;
+            toolLog(`Xong: ${r.converted ? r.converted.length : 0} chuyển` + (nErr ? `, ${nErr} lỗi` : ''), nErr > 0);
             toast(`Xong: ${r.converted ? r.converted.length : 0} chuyển.`);
         }
         listFiles();
-    } catch (e) { toast(e.message, true); }
+    } catch (e) { toast(e.message, true); toolLog(`LỖI: ${e.message}`, true); }
 }
 // --- Khối bật/tắt ở Cài đặt: render cả plugin bật lẫn tắt (contract §12.4) ---
 async function loadPluginToggles() {

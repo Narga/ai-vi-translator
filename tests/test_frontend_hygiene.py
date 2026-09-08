@@ -152,12 +152,12 @@ def test_tools_wiring_and_safety():
     assert 'id="wToolBtn"' in html and "openToolDlg()" in html
     assert 'id="toolDlg"' in html and 'aria-labelledby="toolDlgT"' in html
     assert 'aria-label="Đóng công cụ"' in html
-    for i in ("toolBody", "toolSide", "toolTarget", "toolTitle",
-              "toolAuthor", "toolScope", "toolFiles", "toolResult", "toolDelete", "plugList"):
-        assert f'id="{i}"' in html, f"thiếu #{i} trong HTML"
+    for i in ("toolBody", "toolScope", "toolFiles", "toolResult", "toolLog", "plugList"):
+        assert f'id="{i}"' in html, f"thiếu #{i} trong HTML (§17.F2: form render theo fields)"
     assert "js/tools.js" in html
     assert ">✕</button>" in html  # nút X góc dialog (§14.P2)
     s = _src("tools.js")
+    assert "renderToolField" in s and "toolLog" in s  # fields generic + log (§17.F2/F5)
     assert "renderScope" in s and "(gộp lại)" in s  # scope toggle (§17.F1)
     assert "document.createElement" in s and ".textContent" in s
     assert "Chọn file trước khi chuyển đổi" in s  # chặn convert khi chưa chọn file

@@ -35,12 +35,17 @@ def test_registry_loads_enabled_only(cfg_tmp):
     assert "convert" in loaded
     assert "epub" not in loaded
     assert set(("meta", "actions")) <= set(loaded["convert"])
+    meta = loaded["convert"]["meta"]["actions"]["convert"]
+    assert meta["fields"] and meta["per_file"] is True  # form khai báo cho UI (§17.F2)
+    import json as _json
+    _json.dumps(loaded["convert"]["meta"])  # meta JSON-safe, không lọt handler
 
 
 def test_registry_missing_key_means_on(cfg_tmp):
     if cfg_tmp.exists():
         cfg_tmp.unlink()
     assert set(load_plugins()) == {"convert", "epub"}
+    assert load_plugins()["epub"]["meta"]["actions"]["build"]["label"] == "Tạo"  # §17.F2
 
 
 def test_registry_broken_module_skipped(cfg_tmp, monkeypatch):

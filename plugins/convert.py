@@ -58,6 +58,17 @@ PLUGIN = {
             "label": "Chuyển đổi",
             "description": "files[] + side + target → file mới đổi ext",
             "handler": _convert_action,
+            "per_file": True,  # frontend gọi 1 POST/file để log tiến trình (§17.F5)
+            "fields": [
+                {"key": "side", "label": "Chuyển từ", "type": "select",
+                 "options": [["sources", "Nguồn"], ["results", "Kết quả"]],
+                 "default": "sources"},
+                {"key": "target", "label": "sang", "type": "select",
+                 "options": [["txt", "TXT"], ["md", "Markdown"], ["html", "HTML"]],
+                 "default": "md"},
+                {"key": "delete_source", "label": "Xóa file gốc", "type": "checkbox",
+                 "default": False},
+            ],
         },
     },
 }

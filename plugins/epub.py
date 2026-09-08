@@ -144,9 +144,13 @@ PLUGIN = {
     "version": "1.0",
     "actions": {
         "build": {
-            "label": "Đóng sách",
+            "label": "Tạo",
             "description": "files[]? + title? + author? → assets/*.epub",
             "handler": _build_action,
+            "fields": [
+                {"key": "title", "label": "Tiêu đề sách", "type": "text"},
+                {"key": "author", "label": "Tác giả", "type": "text"},
+            ],
         },
     },
 }

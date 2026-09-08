@@ -52,11 +52,13 @@ def load_plugins():
                     "name": meta.get("name", meta["id"]),
                     "description": meta.get("description", ""),
                     "version": meta.get("version", "1.0"),
-                    "actions": {
-                        a: {"label": v.get("label", a),
-                            "description": v.get("description", "")}
-                        for a, v in meta["actions"].items()
-                    },
+                "actions": {
+                    a: {"label": v.get("label", a),
+                        "description": v.get("description", ""),
+                        "fields": v.get("fields", []),  # khai báo form (§17.F2, JSON-safe)
+                        "per_file": bool(v.get("per_file", False))}  # frontend gọi 1 POST/file
+                    for a, v in meta["actions"].items()
+                },
                 },
                 "actions": {a: v["handler"] for a, v in meta["actions"].items()},
             }
