@@ -245,16 +245,23 @@ def load_plugins():
 
 
 def list_status():
-    """Contract cho GET /api/plugins (§12.4):
-    {"plugins": [...bật...], "disabled": [{id, name}]}.
-    Tên plugin tắt lấy từ registry tĩnh — không import module đã tắt."""
+    """Contract cho GET /api/plugins:
+    {"plugins": [...bật...], "disabled": [{id, name}], "broken": [{id, name}]}.
+    Tên plugin tắt/hỏng lấy từ registry tĩnh — không import module đã tắt.
+    Phân biệt tắt-chủ-đích (disabled) với bật-nhưng-import-hỏng (broken, §16.3)."""
     loaded = load_plugins()
-    on = {pid for pid in loaded}
-    return {
-        "plugins": [{"id": pid, **p["meta"]} for pid, p in sorted(loaded.items())],
-        "disabled": [{"id": pid, "name": label} for _, pid, label in _REGISTRY
-                     if pid not in on],
-    }
+    enabled = _enabled_map()
+    on = set(loaded)
+    plugins = [{"id": pid, **p["meta"]} for pid, p in sorted(loaded.items())]
+    disabled, broken = [], []
+    for _, pid, label in _REGISTRY:
+        if pid in on:
+            continue
+        if enabled.get(pid, True):
+            broken.append({"id": pid, "name": label})  # bật nhưng load hỏng
+        else:
+            disabled.append({"id": pid, "name": label})
+    return {"plugins": plugins, "disabled": disabled, "broken": broken}
 
 
 def set_enabled(pid: str, on: bool) -> dict:
@@ -499,6 +506,13 @@ PLUGIN = {
 > Đã chốt (§12.9/12.11): KHÔNG dùng `SafeFileHandler.get_info` (không tồn tại);
 > title/author từ payload (frontend prefill), fallback slug; build qua `.tmp`
 > + `os.replace` để giữ tính atomic.
+>
+> **EPUB ở Phase 5 là bản đóng gói trung gian, ưu tiên mở được và giữ đúng nội
+> dung/chương. Không nhằm tái tạo đầy đủ HTML/CSS hoặc tạo ebook phát hành hoàn
+> chỉnh; người dùng sẽ biên tập tiếp bằng Sigil hoặc công cụ EPUB chuyên dụng.**
+> `_xml_safe_body()` giữ ở mức thực dụng tối thiểu (cắt script, vá `&`, tự đóng
+> thẻ void) để file không hỏng hoàn toàn — HTML méo nặng còn sót sẽ sửa tiếp
+> trong Sigil, không phải lỗi phải giải quyết trong plugin (§16.2).
 
 ## 6. MÃ NGUỒN — ROUTE GENERIC TRONG `main.py` (+~50 dòng, plugin sau khỏi đụng)
 
@@ -507,7 +521,7 @@ PLUGIN = {
 ```python
 if u.path == "/api/plugins":
     from plugins import list_status
-    return self._json(list_status())  # {plugins: [...bật...], disabled: [{id, name}]} (§12.4)
+    return self._json(list_status())  # {plugins, disabled, broken} (§12.4 + §16.3)
 
 if u.path.startswith("/api/plugins/") and u.path.endswith("/download"):
     pid = urllib.parse.unquote(u.path[len("/api/plugins/"):-len("/download")].strip("/"))
@@ -539,6 +553,8 @@ m = re.match(r"^/api/plugins/([^/]+)$", u.path)
 if m:
     from plugins import set_enabled
     data = self._body_json()
+    if not isinstance(data, dict):  # cùng contract POST: JSON phải là object (§16.1)
+        return self._err("JSON phải là object")
     try:
         return self._json(set_enabled(urllib.parse.unquote(m.group(1)),
                                       bool(data.get("enabled"))))
@@ -660,13 +676,15 @@ async function loadPluginToggles() {
     if (!box) return;
     const d = await fetch('/api/plugins').then(J);
     box.innerHTML = '';
-    // Contract §12.4: {plugins: [...bật...], disabled: [{id, name}]} — render cả 2 nhóm
+    // Contract §12.4 + §16.3: {plugins: [...bật...], disabled: [{id, name}], broken: [...]} — render cả 3 nhóm
     const rows = [...(d.plugins || []).map(p => ({ ...p, on: true })),
-                  ...(d.disabled || []).map(p => ({ ...p, on: false }))];
+                  ...(d.disabled || []).map(p => ({ ...p, on: false })),
+                  ...(d.broken || []).map(p => ({ ...p, on: false, broken: true }))];
     rows.forEach(p => {
         const lab = document.createElement('label');
         const cb = document.createElement('input');
         cb.type = 'checkbox'; cb.checked = p.on;
+        if (p.broken) cb.disabled = true; // import hỏng: không bật được, xem log server
         cb.onchange = async () => {
             await fetch('/api/plugins/' + encodeURIComponent(p.id),
                 { method: 'PUT', headers: { 'Content-Type': 'application/json' },
@@ -674,14 +692,15 @@ async function loadPluginToggles() {
             toast(p.name + (cb.checked ? ' đã bật.' : ' đã tắt.')); // hot-toggle, không restart
         };
         lab.appendChild(cb);
-        lab.appendChild(document.createTextNode(' ' + p.name + (p.description ? ' — ' + p.description : '')));
+        lab.appendChild(document.createTextNode(' ' + p.name + (p.broken ? ' (lỗi import — xem log server)' : '') + (p.description ? ' — ' + p.description : '')));
         box.appendChild(lab);
     });
 }
 ```
 
-> Đã chốt (§12.4): `GET /api/plugins` trả `{plugins, disabled}`, Settings render
-> cả 2 nhóm nên plugin tắt bật lại được (test tay T13).
+> Đã chốt (§12.4 + §16.3): `GET /api/plugins` trả `{plugins, disabled, broken}`,
+> Settings render cả 3 nhóm (broken khóa checkbox + nhãn lỗi import) nên plugin tắt
+> bật lại được (test tay T13), plugin hỏng không đội lốt "đang tắt".
 
 ## 8. TEST (mock/fake, không API thật)
 
@@ -706,20 +725,20 @@ async function loadPluginToggles() {
 
 1. [x] Nhánh `if/else` tường minh ở `plugins/convert.py` — **snippet §4 đã sửa**,
       thợ code copy nguyên (kèm `clean = None` + fallback `raw`).
-2. [x] `GET /api/plugins` trả `{plugins, disabled}` — **snippet §3 (`list_status`) +
-      §6 + §7 đã đồng bộ** theo contract §12.4.
+2. [x] `GET /api/plugins` trả `{plugins, disabled, broken}` — **snippet §3
+      (`list_status`) + §6 + §7 đã đồng bộ** (disabled = tắt chủ đích,
+      broken = bật nhưng import hỏng, §12.4 + §16.3).
 3. [x] `SafeFileHandler.get_info` **đã xác minh: KHÔNG tồn tại** — **snippet §5 đã xóa**,
       frontend prefill + backend fallback `slug`.
 4. [x] `import re` đã có trong `main.py:14`; còn xác minh `do_PUT` + `self._body_json`
       khi triển khai.
-5. [ ] `_send_file` đối chiếu `_serve_static` (`main.py:273-296`) trước khi viết.
-6. [ ] `config/plugins.json` + `.gitignore` — **đã xác minh: CHƯA ignore**
-      (`.gitignore` hiện chỉ có `keys.json`/`providers.json`).
-      Chốt khi triển khai: thêm `config/plugins.json` vào `.gitignore`,
-      runtime tự tạo default khi thiếu (thiếu file = bật hết built-in).
-7. [ ] Commit theo convention mới (N nguyên tử + release note, không prefix version):
-      A `core/convert.py`+unit → B `plugins/__init__`+convert → C `plugins/epub.py` →
-      D route generic + toggle → E UI + settings → F tests+docs.
+5. [x] `_send_file` đối chiếu `_serve_static` (`main.py`) — đã triển khai:
+      map ctype theo ext + quote filename + loại control chars (§12.13, §15.5).
+6. [x] `config/plugins.json` đã thêm vào `.gitignore` (Commit D);
+      runtime tự tạo default khi thiếu (thiếu file/key = bật built-in).
+7. [x] Commit nguyên tử đã thực hiện: Bước 0 (`149de37`) → A (`76d7891`) →
+      B (`7c7a094`) → C (`cac3387`) → D (`a6631dd`) → E (`b43fb6d`) →
+      F (`2fb832b`) → fix vòng 3 (`55a029c`).
 8. [x] (§12.2–3) Registry tĩnh + check enabled trước import; allowlist
       built-in, plugin mới mặc định tắt — **snippet §3 đã sửa**, không dùng
       `pkgutil.iter_modules` nữa.
@@ -728,14 +747,16 @@ async function loadPluginToggles() {
 10. [x] (§12.10–13) `convert.py` except không dùng biến chưa gán; EPUB build qua
       `.tmp` + `os.replace`; route catch-all → 500; `_send_file` map ctype + quote
       filename — **snippet §4/§5/§6 đã sửa**.
-11. [ ] (§12.1) Đồng bộ `docs/00` §6 + `docs/05` §5 + `docs/16` Phase 5 **trước Commit A**.
+11. [x] (§12.1) Đồng bộ `docs/00` §6 + `docs/05` §5 + `docs/16` Phase 5 — xong ở
+      Bước 0 (`149de37`); `docs/05` §1 gắn banner LEGACY (§15.7).
 
 ## 10. DoD
 
 Convert 6 chiều đúng trên file thật (html↔md giữ in đậm/nghiêng/code;
 md→txt strip markup theo thiết kế, không hứa giữ bold trong .txt);
-`.epub` mở được Calibre/librera
-(thứ tự chương đúng, không trùng H1, không XML parse error);
+`.epub` trung gian mở được Calibre/librera/Sigil
+(thứ tự chương đúng, không trùng H1, không XML parse error — HTML méo còn sót
+sửa tiếp trong Sigil, không phải lỗi plugin);
 plugin tắt → biến mất khỏi dialog + action 404 (hot-toggle, không restart);
 `pytest` xanh (bắt buộc) + `node --check` xanh nếu có Node (tùy môi trường,
 bắt buộc vẫn là pytest + frontend hygiene test); va chạm `_conflict` không đè;
@@ -882,3 +903,14 @@ Thứ tự chốt (theo review ngoài, giữ nguyên): ① đồng bộ manifest
 | 6 | `set_enabled()` ghi trực tiếp → crash giữa chừng hỏng config | Ghi `.tmp` + `os.replace` (atomic) |
 | 7 | `docs/05` §1 còn mô tả CLI cũ → agent sau chọn nhầm kiến trúc | Banner LEGACY ở §1, SSOT trỏ `docs/20` |
 | 8 | DoD ghi "node xanh" như bắt buộc dù Node tùy môi trường | DoD + docs/16: pytest bắt buộc, node --check "nếu có Node" |
+
+## 16. PHẢN BIỆN VÒNG 4 — 6 ĐIỂM (07/09/2026, đã triển khai)
+
+| # | Vấn đề | Kết luận | Xử lý |
+|---|---|---|---|
+| 1 | PUT toggle chưa check payload object (`[]` → `AttributeError` 500, POST đã có) | **ĐÚNG** | Cùng contract POST: `not isinstance(data, dict)` → 400 + test |
+| 2 | `_xml_safe_body` không cover `<` thô/control chars/event attrs | **HẠ THÀNH NON-BLOCKER** | EPUB là artifact trung gian để biên tập tiếp trong Sigil (ghi chú §5); giữ vá tối thiểu, tiêu chí = mimetype + ZIP/OPF/NCX + mở được Sigil/Calibre |
+| 3 | `list_status` gộp plugin hỏng vào `disabled` gây hiểu nhầm | **ĐÚNG, nhẹ** | Thêm nhóm `broken` (bật nhưng load hỏng): response + UI khóa checkbox + nhãn lỗi + test |
+| 4 | Checklist §9 mục 5, 6, 7, 11 còn `[ ]` dù code đã xong | **ĐÚNG** | Tick lại kèm hash commit/hash bằng chứng |
+| 5 | `docs/05` §1 legacy | **ĐÃ XONG từ vòng 3** | Banner LEGACY + SSOT `docs/20` đã commit (`55a029c`); không làm thêm |
+| 6 | Reviewer không chạy được pytest (thiếu tmp/pytest trong env họ) | **GHI NHẬN** | Maintainer chạy: full suite 186 passed + 1 đỏ có sẵn do `config.json` local (`default_prompt: bi_mat.txt`), đã chứng minh pass khi checkout config gốc |

@@ -61,11 +61,13 @@ async function loadPluginToggles() {
     const d = await fetch('/api/plugins').then(J);
     box.innerHTML = '';
     const rows = [...(d.plugins || []).map(p => ({ ...p, on: true })),
-                  ...(d.disabled || []).map(p => ({ ...p, on: false }))];
+                  ...(d.disabled || []).map(p => ({ ...p, on: false })),
+                  ...(d.broken || []).map(p => ({ ...p, on: false, broken: true }))];
     rows.forEach(p => {
         const lab = document.createElement('label');
         const cb = document.createElement('input');
         cb.type = 'checkbox'; cb.checked = p.on;
+        if (p.broken) cb.disabled = true; // import hỏng: không bật được, xem log server
         cb.onchange = async () => {
             await fetch('/api/plugins/' + encodeURIComponent(p.id),
                 { method: 'PUT', headers: { 'Content-Type': 'application/json' },
@@ -73,7 +75,7 @@ async function loadPluginToggles() {
             toast(p.name + (cb.checked ? ' đã bật.' : ' đã tắt.')); // hot-toggle, không restart
         };
         lab.appendChild(cb);
-        lab.appendChild(document.createTextNode(' ' + p.name + (p.description ? ' — ' + p.description : '')));
+        lab.appendChild(document.createTextNode(' ' + p.name + (p.broken ? ' (lỗi import — xem log server)' : '') + (p.description ? ' — ' + p.description : '')));
         box.appendChild(lab);
     });
 }

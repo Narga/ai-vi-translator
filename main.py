@@ -920,8 +920,8 @@ class Handler(BaseHTTPRequestHandler):
         if m:
             from plugins import set_enabled
             data = self._body_json()
-            if data is None:
-                return self._err("JSON không hợp lệ")
+            if not isinstance(data, dict):  # cùng contract với POST: JSON phải là object
+                return self._err("JSON phải là object")
             try:
                 return self._json(set_enabled(urllib.parse.unquote(m.group(1)),
                                               bool(data.get("enabled"))))

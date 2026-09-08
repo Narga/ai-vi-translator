@@ -162,7 +162,7 @@ def test_tools_wiring_and_safety():
                  if m.strip() not in ("''", '""')]
     assert not non_empty, f"tools.js gán innerHTML không rỗng: {non_empty}"
     assert "window.open" not in s and "_blank" not in s  # không tab mới
-    assert "disabled" in s  # render cả nhóm plugin tắt (bật lại được)
+    assert "disabled" in s and "broken" in s  # render cả nhóm tắt + nhóm lỗi import
     assert "loadPluginToggles()" in open(JS_DIR / "init.js").read()
 
 

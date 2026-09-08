@@ -39,7 +39,7 @@
 - [x] **Bước 0:** đồng bộ `docs/00` §6 + `docs/05` §5 + backlog này sang mô hình plugin thật.
 - [x] **`core/convert.py`:** 6 hàm thuần 2 chiều txt/md/html (strip tags bằng `html.parser`, escape bằng `saxutils`) + unit round-trip (best-effort, giữ cấu trúc cơ bản).
 - [x] **`plugins/` (convert + epub):** registry tĩnh + allowlist + check enabled trước import; convert đổi ext + va chạm `_conflict` + binary skip; epub build EPUB 2.0 (mimetype STORED đầu tiên, OPF+NCX) ra `assets/*.epub` qua `.tmp` + `os.replace`.
-- [x] **Backend mỏng:** route generic `GET /api/plugins` (`{plugins, disabled}`) + `PUT .../{id}` + `POST .../{id}/{action}` + `GET .../{id}/download` (chặn traversal, `ValueError`→400, lỗi lạ→500).
+- [x] **Backend mỏng:** route generic `GET /api/plugins` (`{plugins, disabled, broken}`) + `PUT .../{id}` + `POST .../{id}/{action}` + `GET .../{id}/download` (chặn traversal, `ValueError`→400, lỗi lạ→500).
 - [x] **UI:** 1 dialog "Công cụ" (convert file đã chọn + build/tải EPUB, nút trong `#wActions`) + khối bật/tắt ở Cài đặt (hot-toggle, không restart).
 - [ ] **Đóng Phase 5 khi:** `.epub` mở được trong Calibre (chờ test tay T7–T9), convert 6 chiều đúng, `pytest` xanh (bắt buộc) + `node --check` nếu có Node, CHANGELOG `[Unreleased]` (không bump version).
 

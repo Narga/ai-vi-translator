@@ -46,7 +46,8 @@ def test_registry_missing_key_means_on(cfg_tmp):
 def test_registry_broken_module_skipped(cfg_tmp, monkeypatch):
     monkeypatch.setattr(plugins, "_REGISTRY", (("khong_ton_tai_xyz", "xyz", "Xyz"),))
     assert load_plugins() == {}
-    assert list_status() == {"plugins": [], "disabled": [{"id": "xyz", "name": "Xyz"}]}
+    assert list_status() == {"plugins": [], "disabled": [],
+                             "broken": [{"id": "xyz", "name": "Xyz"}]}
 
 
 def test_list_status_disabled_group(cfg_tmp):
@@ -54,6 +55,7 @@ def test_list_status_disabled_group(cfg_tmp):
     st = list_status()
     assert [p["id"] for p in st["plugins"]] == ["epub"]
     assert st["disabled"] == [{"id": "convert", "name": "Chuyển đổi định dạng"}]
+    assert st["broken"] == []
 
 
 def test_set_enabled_roundtrip(cfg_tmp):
@@ -82,6 +84,9 @@ def test_broken_module_runtime_error_skipped(cfg_tmp, monkeypatch):
     monkeypatch.setitem(sys.modules, "plugins.broken", Boom())
     monkeypatch.setattr(plugins, "_REGISTRY", (("broken", "broken", "Broken"),))
     assert load_plugins() == {}  # RuntimeError cũng bỏ qua, không crash
+    # Bật nhưng load hỏng → nhóm broken, KHÔNG lẫn vào disabled
+    assert list_status() == {"plugins": [], "disabled": [],
+                             "broken": [{"id": "broken", "name": "Broken"}]}  # RuntimeError cũng bỏ qua, không crash
 
 
 def test_convert_action_changes_ext(tmp_path):

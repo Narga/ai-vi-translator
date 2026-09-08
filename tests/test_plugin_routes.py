@@ -53,7 +53,7 @@ def test_list_and_toggle(app):
     s, _, b = call(app, "GET", "/api/plugins")
     d = json.loads(b)
     assert s == 200 and {p["id"] for p in d["plugins"]} == {"convert", "epub"}
-    assert d["disabled"] == []
+    assert d["disabled"] == [] and d["broken"] == []
     s, _, _ = call(app, "PUT", "/api/plugins/epub", {"enabled": False})
     assert s == 200
     d = json.loads(call(app, "GET", "/api/plugins")[2])
@@ -63,6 +63,7 @@ def test_list_and_toggle(app):
     assert call(app, "PUT", "/api/plugins/..", {"enabled": True})[0] == 400
     s, _, b = call(app, "PUT", "/api/plugins/plugin-ma", {"enabled": True})
     assert s == 400 and "không tồn tại" in b.decode()  # id lạ trong allowlist → 400, không ghi rác
+    assert call(app, "PUT", "/api/plugins/convert", [])[0] == 400  # payload phải là object
 
 
 def test_plugin_post_requires_dict_body(app):

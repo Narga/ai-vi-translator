@@ -70,15 +70,22 @@ def load_plugins():
 
 def list_status():
     """Contract cho GET /api/plugins:
-    {"plugins": [...bật...], "disabled": [{id, name}]}.
-    Tên plugin tắt lấy từ registry tĩnh — không import module đã tắt."""
+    {"plugins": [...bật...], "disabled": [{id, name}], "broken": [{id, name}]}.
+    Tên plugin tắt/hỏng lấy từ registry tĩnh — không import module đã tắt.
+    Phân biệt tắt-chủ-đích (disabled) với bật-nhưng-import-hỏng (broken)."""
     loaded = load_plugins()
+    enabled = _enabled_map()
     on = set(loaded)
-    return {
-        "plugins": [{"id": pid, **p["meta"]} for pid, p in sorted(loaded.items())],
-        "disabled": [{"id": pid, "name": label} for _, pid, label in _REGISTRY
-                     if pid not in on],
-    }
+    plugins = [{"id": pid, **p["meta"]} for pid, p in sorted(loaded.items())]
+    disabled, broken = [], []
+    for _, pid, label in _REGISTRY:
+        if pid in on:
+            continue
+        if enabled.get(pid, True):
+            broken.append({"id": pid, "name": label})  # bật nhưng load hỏng
+        else:
+            disabled.append({"id": pid, "name": label})
+    return {"plugins": plugins, "disabled": disabled, "broken": broken}
 
 
 def set_enabled(pid: str, on: bool) -> dict:
