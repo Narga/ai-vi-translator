@@ -28,8 +28,8 @@ def _convert_action(ctx, payload):
             if fn is None:
                 raise ValueError(f"không chuyển được .{src_ext} → .{target}")
             text = read_text_strict(src_dir / clean)  # binary → ValueError → skipped
-        except ValueError as e:
-            if "UTF-8" in str(e):
+        except (ValueError, FileNotFoundError) as e:  # file mất giữa chừng → errors, không 500
+            if isinstance(e, ValueError) and "UTF-8" in str(e):
                 skipped.append(clean if clean is not None else raw)
             else:
                 errors[clean if clean is not None else raw] = str(e)

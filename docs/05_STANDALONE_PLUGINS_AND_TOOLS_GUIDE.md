@@ -6,6 +6,11 @@
 
 ## 1. CÔNG CỤ 1: CÔNG CỤ EPUB & CHUYỂN ĐỔI ĐỊNH DẠNG VĂN BẢN (EPUB TOOL)
 
+> **LEGACY — chỉ giữ để tham chiếu lịch sử.** Đặc tả CLI `tools/epub_tool.py` dưới đây
+> đã bị thay thế: Phase 5 triển khai bằng **plugin thật** (`plugins/convert.py`,
+> `plugins/epub.py` trên `core/convert.py`), không CLI độc lập.
+> **SSOT hiện hành: `docs/20_*`.** Agent không dùng §1 để thiết kế code mới.
+
 ### 1.1. Yêu Cầu & Phạm Vi
 * **Đầu vào (Input)**:
   * **CHỈ nhận các file text**, bao gồm: Text thuần (`.txt`), Markdown (`.md`), HTML (`.html`).

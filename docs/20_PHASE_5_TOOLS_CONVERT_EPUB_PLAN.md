@@ -186,7 +186,11 @@ enabled TRƯỚC khi import → plugin tắt không chạy code cấp module.
 """
 import importlib
 import json
+import logging
+import os
 from pathlib import Path
+
+logger = logging.getLogger(__name__)
 
 # (module, plugin-id, tên hiển thị). Plugin mới chưa có mặt ở đây mặc định KHÔNG load.
 _REGISTRY = (
@@ -218,22 +222,25 @@ def load_plugins():
             meta = m.PLUGIN
             assert set(("id", "name", "actions")) <= set(meta)
             assert meta["id"] == pid  # registry và PLUGIN.id phải khớp
-        except (ImportError, AttributeError, AssertionError):
-            continue
-        out[pid] = {
-            "meta": {
-                "id": meta["id"],
-                "name": meta.get("name", meta["id"]),
-                "description": meta.get("description", ""),
-                "version": meta.get("version", "1.0"),
-                "actions": {
-                    a: {"label": v.get("label", a),
-                        "description": v.get("description", "")}
-                    for a, v in meta["actions"].items()
+            out[pid] = {
+                "meta": {
+                    "id": meta["id"],
+                    "name": meta.get("name", meta["id"]),
+                    "description": meta.get("description", ""),
+                    "version": meta.get("version", "1.0"),
+                    "actions": {
+                        a: {"label": v.get("label", a),
+                            "description": v.get("description", "")}
+                        for a, v in meta["actions"].items()
+                    },
                 },
-            },
-            "actions": {a: v["handler"] for a, v in meta["actions"].items()},
-        }
+                "actions": {a: v["handler"] for a, v in meta["actions"].items()},
+            }
+        except Exception:
+            # Lỗi cấp module bất kỳ (kể cả RuntimeError) → bỏ qua plugin này,
+            # không giết cả dàn, không crash GET /api/plugins (§15.2).
+            logger.warning("bỏ qua plugin lỗi: plugins.%s", mod_name, exc_info=True)
+            continue
     return out
 
 
@@ -253,6 +260,8 @@ def list_status():
 def set_enabled(pid: str, on: bool) -> dict:
     from core.fileops import guard_name  # import muộn, tránh circular
     guard_name(pid)
+    if pid not in {p for _, p, _ in _REGISTRY}:
+        raise ValueError(f"Plugin không tồn tại: {pid!r}")  # id lạ → 400, không ghi rác (§15.1)
     try:
         d = json.loads(_CONFIG.read_text(encoding="utf-8"))
         if not isinstance(d, dict):
@@ -261,7 +270,9 @@ def set_enabled(pid: str, on: bool) -> dict:
         d = {}
     d[pid] = bool(on)
     _CONFIG.parent.mkdir(parents=True, exist_ok=True)
-    _CONFIG.write_text(json.dumps(d, ensure_ascii=False, indent=2), encoding="utf-8")
+    tmp = _CONFIG.with_name(_CONFIG.name + ".tmp")  # atomic: crash không hỏng config (§15.6)
+    tmp.write_text(json.dumps(d, ensure_ascii=False, indent=2), encoding="utf-8")
+    os.replace(tmp, _CONFIG)
     return {"id": pid, "enabled": bool(on)}
 ```
 
@@ -298,8 +309,8 @@ def _convert_action(ctx, payload):
             if fn is None:
                 raise ValueError(f"không chuyển được .{src_ext} → .{target}")
             text = read_text_strict(src_dir / clean)  # binary → ValueError → skipped
-        except ValueError as e:
-            if "UTF-8" in str(e):
+        except (ValueError, FileNotFoundError) as e:  # file mất giữa chừng → errors, không 500 (§15.3)
+            if isinstance(e, ValueError) and "UTF-8" in str(e):
                 skipped.append(clean if clean is not None else raw)
             else:
                 errors[clean if clean is not None else raw] = str(e)
@@ -447,8 +458,8 @@ def _build_action(ctx, payload):
             continue
         try:
             chapters.append((clean, ext, read_text_strict(res_dir / clean)))
-        except ValueError:
-            continue  # binary → bỏ qua lặng lẽ (build sách không dừng vì 1 file)
+        except (ValueError, FileNotFoundError):
+            continue  # binary/file mất giữa chừng → bỏ qua (build không dừng vì 1 file, §15.3)
     if not chapters:
         raise ValueError("không có file text nào để đóng sách")
     slug = ctx["slug"]
@@ -542,8 +553,8 @@ m = re.match(r"^/api/plugins/([^/]+)/([^/]+)$", u.path)
 if m:
     from plugins import load_plugins
     data = self._body_json()
-    if data is None:
-        return self._err("JSON không hợp lệ")
+    if not isinstance(data, dict):  # JSON array/string hợp lệ nhưng không phải object (§15.4)
+        return self._err("JSON phải là object")
     plug = load_plugins().get(urllib.parse.unquote(m.group(1)))
     fn = (plug or {}).get("actions", {}).get(urllib.parse.unquote(m.group(2)))
     if fn is None:
@@ -568,7 +579,9 @@ if m:
 def _send_file(self, path: Path, filename: str):
     ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
     ctype = "application/epub+zip" if ext == "epub" else "application/zip"  # §12.13
-    safe = filename.replace('"', "%22")  # guard_name cho phép " → quote (§12.13)
+    # guard_name cho phép " và control chars → loại trước khi vào header (§15.5)
+    safe = "".join(c for c in filename if ord(c) >= 0x20 and c != "\x7f")
+    safe = safe.replace('"', "%22")
     raw = Path(path).read_bytes()
     self.send_response(200)
     self.send_header("Content-Type", ctype)
@@ -724,8 +737,9 @@ md→txt strip markup theo thiết kế, không hứa giữ bold trong .txt);
 `.epub` mở được Calibre/librera
 (thứ tự chương đúng, không trùng H1, không XML parse error);
 plugin tắt → biến mất khỏi dialog + action 404 (hot-toggle, không restart);
-`pytest` + node xanh; va chạm `_conflict` không đè; binary không lọt convert;
-traversal download 400.
+`pytest` xanh (bắt buộc) + `node --check` xanh nếu có Node (tùy môi trường,
+bắt buộc vẫn là pytest + frontend hygiene test); va chạm `_conflict` không đè;
+binary không lọt convert; traversal download 400.
 
 ## 11. PHẢN BIỆN QA NGOÀI (đối chiếu trước khi cập nhật, 06/09/2026)
 
@@ -795,3 +809,76 @@ Thứ tự chốt (theo review ngoài, giữ nguyên): ① đồng bộ manifest
 - [ ] T13. Sau T12, mở Cài đặt → thấy `convert` trong nhóm tắt → bật lại được → dialog 🧰 hiện lại.
 - [ ] T14. `PUT /api/plugins/..` → 400 tên không hợp lệ (qua `guard_name`;
   id nhiều đoạn như `../x` không khớp route → 404, cũng an toàn).
+
+## 14. CẢI TIẾN DIALOG + EPUB META + XÓA FILE GỐC (đề xuất user 07/09/2026, chưa triển khai)
+
+> Cả 3 mục đều tương thích ngược (payload/ctx chỉ thêm field mới, thiếu = hành vi cũ).
+> Triển khai gợi ý: 1 commit `plugins/epub.py` + route enrich (P1) → 1 commit UI dialog (P2)
+> → 1 commit `delete_source` backend + UI (P3). Mỗi commit kèm test như cũ.
+
+### P1. EPUB tự lấy tiêu đề/tác giả từ project info
+
+- Hiện trạng: frontend prefill input từ `GET .../info`; để trống → backend fallback `slug`.
+- Phương án: route generic enrich `ctx` từ DB (route đã có DB, plugin giữ thuần):
+  `ctx["project_title"]`, `ctx["project_author"]` (lookup bảng `projects`, thiếu → `""`).
+  `_build_action`: `title = payload.title or ctx["project_title"] or slug` (tương tự author).
+  Frontend giữ prefill để user thấy/sửa trước khi chạy.
+- Test: `title=""` + DB có title → epub lấy đúng; DB trống → fallback slug.
+
+### P2. Dialog: nút X góc phải + scope file rõ ràng
+
+- Hiện trạng: `toolScope` nằm trong `<h3>`, nút Đóng ở footer — mở dialog không biết đã chọn file chưa.
+- Phương án:
+  - Header dialog thành `.row`: tiêu đề trái + nút `✕` phải (`.icon-btn`, `margin-left:auto`,
+    `aria-label="Đóng công cụ"`, `onclick="toolDlg.close()"`) — không thêm CSS mới.
+  - Dòng scope riêng dưới header: chưa chọn file → `Chưa chọn file nào — EPUB build toàn bộ
+    results/, convert cần chọn file`; đã chọn → `Đã chọn N file: a, b, c…` (tối đa 5 tên).
+  - Frontend chặn convert khi `files` rỗng (toast, không bắn request vô nghĩa).
+- Test tay bổ sung: T15. Mở dialog khi chưa chọn file → thấy cảnh báo + bấm convert bị chặn;
+  T16. Chọn 2 file → scope hiện đúng tên; nút X đóng được dialog.
+
+### P3. Convert thêm tùy chọn xóa file gốc
+
+- Phương án: checkbox `toolDelete` (**mặc định TẮT**) → payload `delete_source: true` →
+  `_convert_action` sau `atomic_write_text` thành công thì `unlink` file gốc; chỉ xóa file
+  trong `converted`; lỗi xóa → ghi `errors`, giữ file mới; trả thêm `{"deleted": [...]}`.
+  Không xóa khi cùng định dạng (đã chặn từ trước).
+- DB: `files` table có thể còn row file đã xóa — chấp nhận (UI/counts đọc filesystem;
+  history JOIN vô hại), không sync DB (YAGNI, nối §12.14).
+- Test: md→html + `delete_source` → nhận html, mất md, `deleted=["x.md"]`; tắt option → md còn;
+  lỗi xóa (file gốc biến mất giữa chừng) → file mới còn + `errors` có ghi.
+
+### Đề xuất thêm của tác giả plan (ý kiến)
+
+- **A. Hiện kết quả chi tiết trong dialog** (nên làm cùng P3): `toolResult` render list
+  `old → new` + `deleted` + `errors` bằng `textContent` thay vì chỉ toast count — vì đã có
+  xóa file, user cần biết chính xác file nào mất. Nhỏ, đúng nhu cầu kiểm chứng.
+- **B. KHÔNG làm**: confirm dialog riêng cho xóa (checkbox explicit đã là confirm —
+  thêm modal là phức tạp thừa cho app single-user); undo delete; sync DB; progress bar
+  build EPUB (sách chương truyện build trong giây, YAGNI); nút X dùng CSS mới
+  (tái dùng `.icon-btn` có sẵn).
+
+### Ý kiến tổng thể
+
+- P1 nên làm — đúng boundary (route có DB, plugin thuần), 5 dòng, mọi client gọi API tay
+  cũng hưởng, xóa được fallback `slug` thô.
+- P2 nên làm — lỗi UX thật (dialog "mù" selection); cost 1 nút + 1 dòng text + 1 nhánh toast.
+- P3 nên làm với 3 chốt: mặc định tắt, chỉ xóa sau atomic write xong, lỗi xóa không mất
+  file mới. Destructive nhưng explicit và có test khóa.
+- Thứ tự: P1 → P2 (+A) → P3. Không mở rộng thêm ngoài A trong đợt này.
+
+## 15. PHẢN BIỆN VÒNG 3 — 8 ĐIỂM KHÓA TRƯỚC CODE (07/09/2026, đã triển khai)
+
+> Plan sẵn sàng từ vòng 2; 8 điểm này chỉ cần guard/test nhỏ, không thiết kế lại.
+> Tất cả đã vào code + snippet + test (commit fix sau Commit F).
+
+| # | Vấn đề | Xử lý |
+|---|---|---|
+| 1 | `set_enabled()` chấp nhận ID lạ → ghi rác vào config | Allowlist `_REGISTRY`: id lạ → `ValueError` → route trả 400 |
+| 2 | `load_plugins()` chỉ bắt 3 loại lỗi → `RuntimeError` cấp module crash cả dàn | Bắt `Exception` + `logger.warning(exc_info)`, dựng `meta` trong cùng `try` |
+| 3 | File bị xóa giữa lúc dialog mở → `FileNotFoundError` thành 500 | Convert: vào `errors`; EPUB: bỏ qua như binary (build không dừng vì 1 file) |
+| 4 | `_body_json()` trả array/string hợp lệ → `data.get()` nổ 500 | Route check `isinstance(data, dict)` → 400 `JSON phải là object` |
+| 5 | `guard_name` cho phép `\r/\n` → header injection qua `Content-Disposition` | `_send_file` loại control chars + quote `"` (ext check đã chặn phần lớn) |
+| 6 | `set_enabled()` ghi trực tiếp → crash giữa chừng hỏng config | Ghi `.tmp` + `os.replace` (atomic) |
+| 7 | `docs/05` §1 còn mô tả CLI cũ → agent sau chọn nhầm kiến trúc | Banner LEGACY ở §1, SSOT trỏ `docs/20` |
+| 8 | DoD ghi "node xanh" như bắt buộc dù Node tùy môi trường | DoD + docs/16: pytest bắt buộc, node --check "nếu có Node" |

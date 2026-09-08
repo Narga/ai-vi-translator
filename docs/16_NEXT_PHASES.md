@@ -41,7 +41,7 @@
 - [x] **`plugins/` (convert + epub):** registry tĩnh + allowlist + check enabled trước import; convert đổi ext + va chạm `_conflict` + binary skip; epub build EPUB 2.0 (mimetype STORED đầu tiên, OPF+NCX) ra `assets/*.epub` qua `.tmp` + `os.replace`.
 - [x] **Backend mỏng:** route generic `GET /api/plugins` (`{plugins, disabled}`) + `PUT .../{id}` + `POST .../{id}/{action}` + `GET .../{id}/download` (chặn traversal, `ValueError`→400, lỗi lạ→500).
 - [x] **UI:** 1 dialog "Công cụ" (convert file đã chọn + build/tải EPUB, nút trong `#wActions`) + khối bật/tắt ở Cài đặt (hot-toggle, không restart).
-- [ ] **Đóng Phase 5 khi:** `.epub` mở được trong Calibre (chờ test tay T7–T9), convert 6 chiều đúng, `pytest` + node xanh, CHANGELOG `[Unreleased]` (không bump version).
+- [ ] **Đóng Phase 5 khi:** `.epub` mở được trong Calibre (chờ test tay T7–T9), convert 6 chiều đúng, `pytest` xanh (bắt buộc) + `node --check` nếu có Node, CHANGELOG `[Unreleased]` (không bump version).
 
 ## Phase 6 — Polish UI (ĐỀ XUẤT — chi tiết tách riêng: `docs/21_PHASE_6_UI_POLISH_PROPOSAL.md`)
 

@@ -298,7 +298,9 @@ class Handler(BaseHTTPRequestHandler):
     def _send_file(self, path: Path, filename: str):
         ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
         ctype = "application/epub+zip" if ext == "epub" else "application/zip"
-        safe = filename.replace('"', "%22")  # guard_name cho phép " → quote
+        # guard_name cho phép " và control chars → loại trước khi vào header
+        safe = "".join(c for c in filename if ord(c) >= 0x20 and c != "\x7f")
+        safe = safe.replace('"', "%22")
         raw = Path(path).read_bytes()
         self.send_response(200)
         self.send_header("Content-Type", ctype)
@@ -562,8 +564,8 @@ class Handler(BaseHTTPRequestHandler):
         if m:
             from plugins import load_plugins
             data = self._body_json()
-            if data is None:
-                return self._err("JSON không hợp lệ")
+            if not isinstance(data, dict):  # JSON array/string hợp lệ nhưng không phải object
+                return self._err("JSON phải là object")
             plug = load_plugins().get(urllib.parse.unquote(m.group(1)))
             fn = (plug or {}).get("actions", {}).get(urllib.parse.unquote(m.group(2)))
             if fn is None:

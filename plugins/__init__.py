@@ -10,7 +10,11 @@ TRƯỚC khi import → plugin tắt không chạy code cấp module.
 """
 import importlib
 import json
+import logging
+import os
 from pathlib import Path
+
+logger = logging.getLogger(__name__)
 
 # (module, plugin-id, tên hiển thị). Plugin mới chưa có mặt ở đây mặc định KHÔNG load.
 _REGISTRY = (
@@ -42,22 +46,25 @@ def load_plugins():
             meta = m.PLUGIN
             assert set(("id", "name", "actions")) <= set(meta)
             assert meta["id"] == pid  # registry và PLUGIN.id phải khớp
-        except (ImportError, AttributeError, AssertionError):
-            continue
-        out[pid] = {
-            "meta": {
-                "id": meta["id"],
-                "name": meta.get("name", meta["id"]),
-                "description": meta.get("description", ""),
-                "version": meta.get("version", "1.0"),
-                "actions": {
-                    a: {"label": v.get("label", a),
-                        "description": v.get("description", "")}
-                    for a, v in meta["actions"].items()
+            out[pid] = {
+                "meta": {
+                    "id": meta["id"],
+                    "name": meta.get("name", meta["id"]),
+                    "description": meta.get("description", ""),
+                    "version": meta.get("version", "1.0"),
+                    "actions": {
+                        a: {"label": v.get("label", a),
+                            "description": v.get("description", "")}
+                        for a, v in meta["actions"].items()
+                    },
                 },
-            },
-            "actions": {a: v["handler"] for a, v in meta["actions"].items()},
-        }
+                "actions": {a: v["handler"] for a, v in meta["actions"].items()},
+            }
+        except Exception:
+            # Lỗi cấp module bất kỳ (kể cả RuntimeError) → bỏ qua plugin này,
+            # không giết cả dàn, không crash GET /api/plugins.
+            logger.warning("bỏ qua plugin lỗi: plugins.%s", mod_name, exc_info=True)
+            continue
     return out
 
 
@@ -77,6 +84,8 @@ def list_status():
 def set_enabled(pid: str, on: bool) -> dict:
     from core.fileops import guard_name  # import muộn, tránh circular
     guard_name(pid)
+    if pid not in {p for _, p, _ in _REGISTRY}:
+        raise ValueError(f"Plugin không tồn tại: {pid!r}")  # id lạ → 400, không ghi rác
     try:
         d = json.loads(_CONFIG.read_text(encoding="utf-8"))
         if not isinstance(d, dict):
@@ -85,5 +94,7 @@ def set_enabled(pid: str, on: bool) -> dict:
         d = {}
     d[pid] = bool(on)
     _CONFIG.parent.mkdir(parents=True, exist_ok=True)
-    _CONFIG.write_text(json.dumps(d, ensure_ascii=False, indent=2), encoding="utf-8")
+    tmp = _CONFIG.with_name(_CONFIG.name + ".tmp")  # atomic: crash không hỏng config
+    tmp.write_text(json.dumps(d, ensure_ascii=False, indent=2), encoding="utf-8")
+    os.replace(tmp, _CONFIG)
     return {"id": pid, "enabled": bool(on)}

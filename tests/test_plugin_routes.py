@@ -61,6 +61,14 @@ def test_list_and_toggle(app):
     assert d["disabled"] == [{"id": "epub", "name": "Đóng sách EPUB"}]
     assert call(app, "PUT", "/api/plugins/epub", {"enabled": True})[0] == 200
     assert call(app, "PUT", "/api/plugins/..", {"enabled": True})[0] == 400
+    s, _, b = call(app, "PUT", "/api/plugins/plugin-ma", {"enabled": True})
+    assert s == 400 and "không tồn tại" in b.decode()  # id lạ trong allowlist → 400, không ghi rác
+
+
+def test_plugin_post_requires_dict_body(app):
+    setup_proj(app)
+    assert call(app, "POST", "/api/plugins/convert/convert", [])[0] == 400
+    assert call(app, "POST", "/api/plugins/convert/convert", "text")[0] == 400
 
 
 def test_convert_action_via_route(app):
@@ -102,3 +110,15 @@ def test_epub_build_download_traversal(app):
     assert call(app, "GET",
                 f"/api/plugins/epub/download?project=Sach&file={fname}")[0] == 404
     call(app, "PUT", "/api/plugins/epub", {"enabled": True})
+
+
+def test_download_filename_quoted(app, tmp_path):
+    setup_proj(app)
+    tricky = 'q"x.epub'
+    (tmp_path / "workspace" / "projects" / "Sach" / "assets" / tricky).write_bytes(b"PK-fake")
+    import urllib.parse
+    s, h, _ = call(app, "GET", "/api/plugins/epub/download?project=Sach&file=" +
+                   urllib.parse.quote(tricky, safe=""))
+    assert s == 200
+    disp = h.get("Content-Disposition", "")
+    assert "%22" in disp and '"q"' not in disp  # quote " trong header

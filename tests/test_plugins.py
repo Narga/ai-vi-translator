@@ -7,6 +7,7 @@ import pytest
 
 import plugins
 from plugins import list_status, load_plugins, set_enabled
+from plugins import convert as convert_plugin
 from plugins.epub import SimpleEpubPacker, _build_action, _natural_key, _xml_safe_body
 
 
@@ -60,8 +61,27 @@ def test_set_enabled_roundtrip(cfg_tmp):
     assert "convert" not in load_plugins()
     assert set_enabled("convert", True)["enabled"] is True
     assert "convert" in load_plugins()
+    assert json.loads(cfg_tmp.read_text(encoding="utf-8"))["convert"] is True  # ghi atomic xong vẫn parse được
     with pytest.raises(ValueError):
         set_enabled("../x", True)
+
+
+def test_set_enabled_unknown_id_rejected(cfg_tmp):
+    with pytest.raises(ValueError, match="không tồn tại"):
+        set_enabled("plugin-ma", True)
+    assert not cfg_tmp.exists() or "plugin-ma" not in cfg_tmp.read_text(encoding="utf-8")
+
+
+def test_broken_module_runtime_error_skipped(cfg_tmp, monkeypatch):
+    import sys
+
+    class Boom:
+        def __getattr__(self, name):
+            raise RuntimeError("nổ cấp module")
+
+    monkeypatch.setitem(sys.modules, "plugins.broken", Boom())
+    monkeypatch.setattr(plugins, "_REGISTRY", (("broken", "broken", "Broken"),))
+    assert load_plugins() == {}  # RuntimeError cũng bỏ qua, không crash
 
 
 def test_convert_action_changes_ext(tmp_path):
@@ -88,6 +108,14 @@ def test_convert_action_conflict_binary_and_same_format(tmp_path):
     assert "đã đúng định dạng" in out["errors"]["a.txt"]
     assert "../evil" in out["errors"]  # guard_name lỗi vẫn có key, không UnboundLocalError
     assert "noext" in out["errors"]
+
+
+def test_convert_missing_file_goes_to_errors(tmp_path):
+    ctx = _ctx(tmp_path)
+    out = convert_plugin._convert_action(
+        ctx, {"files": ["da-xoa.md"], "side": "sources", "target": "txt"})
+    assert out["converted"] == [] and out["skipped"] == []
+    assert "da-xoa.md" in out["errors"]  # file mất giữa chừng → errors, không 500
 
 
 def test_convert_action_bad_side_target(tmp_path):
@@ -158,3 +186,6 @@ def test_epub_build_action_user_order_kept_and_empty(tmp_path):
     (tmp_path / "trong").mkdir()
     with pytest.raises(ValueError, match="không có file text"):
         _build_action(_ctx(tmp_path / "trong"), {})
+    # file ghi trong files[] nhưng đã mất trước khi đọc → bỏ qua, không FileNotFoundError
+    with pytest.raises(ValueError, match="không có file text"):
+        _build_action(ctx, {"files": ["da-xoa.md"]})

@@ -114,8 +114,8 @@ def _build_action(ctx, payload):
             continue
         try:
             chapters.append((clean, ext, read_text_strict(res_dir / clean)))
-        except ValueError:
-            continue  # binary → bỏ qua lặng lẽ (build sách không dừng vì 1 file)
+        except (ValueError, FileNotFoundError):
+            continue  # binary/file mất giữa chừng → bỏ qua (build không dừng vì 1 file)
     if not chapters:
         raise ValueError("không có file text nào để đóng sách")
     slug = ctx["slug"]
