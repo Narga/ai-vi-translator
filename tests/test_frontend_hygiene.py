@@ -153,7 +153,7 @@ def test_tools_wiring_and_safety():
     assert 'id="toolDlg"' in html and 'aria-labelledby="toolDlgT"' in html
     assert 'aria-label="Đóng công cụ"' in html
     for i in ("toolBody", "toolSide", "toolTarget", "toolTitle",
-              "toolAuthor", "toolScope", "toolFiles", "toolResult", "plugList"):
+              "toolAuthor", "toolScope", "toolFiles", "toolResult", "toolDelete", "plugList"):
         assert f'id="{i}"' in html, f"thiếu #{i} trong HTML"
     assert "js/tools.js" in html
     assert ">✕</button>" in html  # nút X góc dialog (§14.P2)

@@ -95,8 +95,9 @@ def test_convert_action_changes_ext(tmp_path):
     out = plugins.convert._convert_action(
         ctx, {"files": ["a.md"], "side": "sources", "target": "txt"})
     assert out == {"converted": [{"old": "a.md", "new": "a.txt"}],
-                   "skipped": [], "errors": {}}
+                   "skipped": [], "errors": {}, "deleted": []}
     assert (ctx["sources"] / "a.txt").read_text(encoding="utf-8") == "T\nđậm"
+    assert (ctx["sources"] / "a.md").is_file()  # mặc định KHÔNG xóa gốc
 
 
 def test_convert_action_conflict_binary_and_same_format(tmp_path):
@@ -113,6 +114,38 @@ def test_convert_action_conflict_binary_and_same_format(tmp_path):
     assert "đã đúng định dạng" in out["errors"]["a.txt"]
     assert "../evil" in out["errors"]  # guard_name lỗi vẫn có key, không UnboundLocalError
     assert "noext" in out["errors"]
+
+
+def test_convert_delete_source(tmp_path):
+    ctx = _ctx(tmp_path)
+    (ctx["sources"] / "x.md").write_text("# X", encoding="utf-8")
+    out = convert_plugin._convert_action(
+        ctx, {"files": ["x.md"], "side": "sources", "target": "html",
+              "delete_source": True})
+    assert out["converted"] == [{"old": "x.md", "new": "x.html"}]
+    assert out["deleted"] == ["x.md"]  # nhận html, mất md
+    assert (ctx["sources"] / "x.html").is_file()
+    assert not (ctx["sources"] / "x.md").exists()
+
+
+def test_convert_delete_failure_keeps_new_file(tmp_path, monkeypatch):
+    from pathlib import Path
+    ctx = _ctx(tmp_path)
+    (ctx["sources"] / "a.md").write_text("# A", encoding="utf-8")
+    real_unlink = Path.unlink
+
+    def boom(self, *a, **k):
+        if self.name == "a.md":
+            raise OSError("kẹt")
+        return real_unlink(self, *a, **k)
+
+    monkeypatch.setattr(Path, "unlink", boom)
+    out = convert_plugin._convert_action(
+        ctx, {"files": ["a.md"], "side": "sources", "target": "txt",
+              "delete_source": True})
+    assert out["converted"] == [{"old": "a.md", "new": "a.txt"}]
+    assert out["deleted"] == []  # file mới còn nguyên
+    assert "Không xóa được file gốc" in out["errors"]["a.md"]
 
 
 def test_convert_missing_file_goes_to_errors(tmp_path):

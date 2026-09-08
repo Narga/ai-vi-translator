@@ -43,7 +43,8 @@ async function runToolAction(pid, act) {
         side: $('toolSide') ? $('toolSide').value : 'sources',
         target: $('toolTarget') ? $('toolTarget').value : 'md',
         title: $('toolTitle') ? $('toolTitle').value : '',
-        author: $('toolAuthor') ? $('toolAuthor').value : '' };
+        author: $('toolAuthor') ? $('toolAuthor').value : '',
+        delete_source: $('toolDelete') ? $('toolDelete').checked : false };
     if (pid === 'convert' && !body.files.length) {
         toast('Chọn file trước khi chuyển đổi.', true);
         return; // không bắn request vô nghĩa (§14.P2)

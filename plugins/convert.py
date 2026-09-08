@@ -15,7 +15,8 @@ def _convert_action(ctx, payload):
     if target not in TARGETS:
         raise ValueError("target phải là txt|md|html")
     src_dir = ctx["sources"] if side == "sources" else ctx["results"]
-    converted, skipped, errors = [], [], {}
+    wipe = bool(payload.get("delete_source"))  # §14.P3: mặc định TẮT, checkbox explicit mới xóa
+    converted, skipped, errors, deleted = [], [], {}, []
     for name in files:
         raw = name if isinstance(name, str) else repr(name)  # fallback khi tên xấu
         clean = None
@@ -37,7 +38,14 @@ def _convert_action(ctx, payload):
         new_name = unique_name(src_dir, clean.rsplit(".", 1)[0] + "." + target)
         atomic_write_text(src_dir / new_name, fn(text))
         converted.append({"old": clean, "new": new_name})
-    return {"converted": converted, "skipped": skipped, "errors": errors}
+        if wipe:  # chỉ xóa sau khi ghi xong; lỗi xóa → giữ file mới, ghi errors
+            try:
+                (src_dir / clean).unlink()
+            except OSError as e:
+                errors[clean] = f"Không xóa được file gốc: {e}"
+            else:
+                deleted.append(clean)
+    return {"converted": converted, "skipped": skipped, "errors": errors, "deleted": deleted}
 
 
 PLUGIN = {
