@@ -29,14 +29,33 @@ async function openToolDlg() {
         if ($('toolAuthor')) $('toolAuthor').value = info.author || '';
     } catch (e) {}
     const n = _sel ? _sel.size : 0;
-    if ($('toolScope')) $('toolScope').textContent = n ? `Đã chọn ${n} file` : 'Chưa chọn file nào';
-    if ($('toolFiles')) {
-        const sel = _sel ? [..._sel] : [];
-        $('toolFiles').textContent = sel.length
-            ? sel.slice(0, 5).join(', ') + (sel.length > 5 ? `… (+${sel.length - 5} nữa)` : '')
-            : 'EPUB build toàn bộ results/; convert cần chọn file trước.';
-    }
+    _toolSel = _sel ? [..._sel] : [];
+    _toolExpanded = false;
+    renderScope();
     toolDlg.showModal();
+}
+// Scope thu gọn/mở rộng (§17.F1): (+N nữa) là link toggle, render bằng textContent
+let _toolSel = [], _toolExpanded = false;
+function renderScope() {
+    const n = _toolSel.length;
+    if ($('toolScope')) $('toolScope').textContent = n ? `Đã chọn ${n} file` : 'Chưa chọn file nào';
+    const box = $('toolFiles');
+    if (!box) return;
+    box.innerHTML = '';
+    if (!n) {
+        box.textContent = 'EPUB build toàn bộ results/; convert cần chọn file trước.';
+        return;
+    }
+    const show = _toolExpanded ? _toolSel : _toolSel.slice(0, 5);
+    box.textContent = show.join(', ');
+    if (n > 5) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.style.cssText = 'background:none;border:none;color:#2563eb;cursor:pointer;padding:0';
+        b.textContent = _toolExpanded ? ' (gộp lại)' : `… (+${n - 5} nữa)`;
+        b.onclick = () => { _toolExpanded = !_toolExpanded; renderScope(); };
+        box.appendChild(b);
+    }
 }
 async function runToolAction(pid, act) {
     const body = { project: $('wProj').value, files: _sel ? [..._sel] : [],

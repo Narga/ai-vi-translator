@@ -158,6 +158,7 @@ def test_tools_wiring_and_safety():
     assert "js/tools.js" in html
     assert ">✕</button>" in html  # nút X góc dialog (§14.P2)
     s = _src("tools.js")
+    assert "renderScope" in s and "(gộp lại)" in s  # scope toggle (§17.F1)
     assert "document.createElement" in s and ".textContent" in s
     assert "Chọn file trước khi chuyển đổi" in s  # chặn convert khi chưa chọn file
     non_empty = [m for m in _re.findall(r"\.innerHTML\s*=\s*([^;]+);", s)
