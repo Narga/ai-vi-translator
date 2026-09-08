@@ -303,7 +303,8 @@ def _convert_action(ctx, payload):
     if target not in TARGETS:
         raise ValueError("target phải là txt|md|html")
     src_dir = ctx["sources"] if side == "sources" else ctx["results"]
-    converted, skipped, errors = [], [], {}
+    wipe = bool(payload.get("delete_source"))  # §14.P3: mặc định TẮT, checkbox explicit mới xóa
+    converted, skipped, errors, deleted = [], [], {}, []
     for name in files:
         raw = name if isinstance(name, str) else repr(name)  # fallback khi tên xấu (§12.10)
         clean = None
@@ -325,7 +326,14 @@ def _convert_action(ctx, payload):
         new_name = unique_name(src_dir, clean.rsplit(".", 1)[0] + "." + target)
         atomic_write_text(src_dir / new_name, fn(text))
         converted.append({"old": clean, "new": new_name})
-    return {"converted": converted, "skipped": skipped, "errors": errors}
+        if wipe:  # chỉ xóa sau khi ghi xong; lỗi xóa → giữ file mới, ghi errors (§14.P3)
+            try:
+                (src_dir / clean).unlink()
+            except OSError as e:
+                errors[clean] = f"Không xóa được file gốc: {e}"
+            else:
+                deleted.append(clean)
+    return {"converted": converted, "skipped": skipped, "errors": errors, "deleted": deleted}
 
 
 PLUGIN = {
@@ -470,10 +478,10 @@ def _build_action(ctx, payload):
     if not chapters:
         raise ValueError("không có file text nào để đóng sách")
     slug = ctx["slug"]
-    # title/author do frontend prefill từ GET .../info gửi kèm payload (§12.9);
-    # backend chỉ fallback slug (SafeFileHandler KHÔNG có get_info — đã xác minh).
-    title = payload.get("title") or slug
-    author = payload.get("author") or ""
+    # title/author: payload (frontend prefill) → meta project từ route (§14.P1) → slug.
+    # SafeFileHandler KHÔNG có get_info — không tự mở DB trong plugin.
+    title = payload.get("title") or ctx.get("project_title") or slug
+    author = payload.get("author") or ctx.get("project_author") or ""
     out_name = unique_name(ctx["assets"], f"{slug}.epub")
     # Atomic (§12.11): build ra .tmp rồi os.replace — crash không để lại zip nửa vời.
     tmp = ctx["assets"] / (out_name + ".tmp")
@@ -577,10 +585,17 @@ if m:
         return self._err("Plugin/action không tồn tại hoặc đang tắt", 404)
     try:
         fh = SafeFileHandler()
-        pdir = fh.get_project_dir((data.get("project") or "").strip())
-        ctx = {"slug": (data.get("project") or "").strip(), "project_dir": pdir,
+        slug = (data.get("project") or "").strip()
+        pdir = fh.get_project_dir(slug)
+        con = get_db()  # enrich meta cho plugin (§14.P1); thiếu row → ""
+        row = con.execute("SELECT title, author FROM projects WHERE slug=?",
+                          (slug,)).fetchone()
+        con.close()
+        ctx = {"slug": slug, "project_dir": pdir,
                "sources": pdir / "sources", "results": pdir / "results",
-               "assets": pdir / "assets"}
+               "assets": pdir / "assets",
+               "project_title": (row[0] or "") if row else "",
+               "project_author": (row[1] or "") if row else ""}
         return self._json(fn(ctx, data))
     except ValueError as e:
         return self._err(str(e))
@@ -641,7 +656,13 @@ async function openToolDlg() {
         if ($('toolAuthor')) $('toolAuthor').value = info.author || '';
     } catch (e) {}
     const n = _sel ? _sel.size : 0;
-    if ($('toolScope')) $('toolScope').textContent = n ? `${n} file đã chọn` : 'toàn bộ results/';
+    if ($('toolScope')) $('toolScope').textContent = n ? `Đã chọn ${n} file` : 'Chưa chọn file nào';
+    if ($('toolFiles')) { // dòng scope riêng: tên file (tối đa 5) hoặc cảnh báo (§14.P2)
+        const sel = _sel ? [..._sel] : [];
+        $('toolFiles').textContent = sel.length
+            ? sel.slice(0, 5).join(', ') + (sel.length > 5 ? `… (+${sel.length - 5} nữa)` : '')
+            : 'EPUB build toàn bộ results/; convert cần chọn file trước.';
+    }
     toolDlg.showModal();
 }
 async function runToolAction(pid, act) {
@@ -649,7 +670,12 @@ async function runToolAction(pid, act) {
         side: $('toolSide') ? $('toolSide').value : 'sources',
         target: $('toolTarget') ? $('toolTarget').value : 'md',
         title: $('toolTitle') ? $('toolTitle').value : '',
-        author: $('toolAuthor') ? $('toolAuthor').value : '' };
+        author: $('toolAuthor') ? $('toolAuthor').value : '',
+        delete_source: $('toolDelete') ? $('toolDelete').checked : false }; // §14.P3, mặc định tắt
+    if (pid === 'convert' && !body.files.length) {
+        toast('Chọn file trước khi chuyển đổi.', true);
+        return; // không bắn request vô nghĩa (§14.P2)
+    }
     try {
         const r = await fetch(`/api/plugins/${encodeURIComponent(pid)}/${encodeURIComponent(act)}`,
             { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(J);
@@ -660,8 +686,21 @@ async function runToolAction(pid, act) {
             a.className = 'btn pri';
             $('toolResult').innerHTML = '';
             $('toolResult').appendChild(a);
-        } else {
-            toast(`Xong: ${r.converted ? r.converted.length : 0} chuyển, bỏ qua ${r.skipped ? r.skipped.length : 0}.`);
+        } else { // convert: render chi tiết từng file (§14.A) thay vì chỉ toast count
+            const lines = (r.converted || []).map(c => `${c.old} → ${c.new}`)
+                .concat((r.deleted || []).map(d => `đã xóa ${d}`))
+                .concat(Object.entries(r.errors || {}).map(([f, e]) => `${f}: LỖI — ${e}`))
+                .concat((r.skipped || []).map(f => `${f}: bỏ qua (không phải text)`));
+            const box = $('toolResult');
+            box.innerHTML = '';
+            const ul = document.createElement('ul');
+            (lines.length ? lines : ['Không có gì để chuyển.']).forEach(t => {
+                const li = document.createElement('li');
+                li.textContent = t;
+                ul.appendChild(li);
+            });
+            box.appendChild(ul);
+            toast(`Xong: ${r.converted ? r.converted.length : 0} chuyển.`);
         }
         listFiles();
     } catch (e) { toast(e.message, true); }
@@ -831,11 +870,10 @@ Thứ tự chốt (theo review ngoài, giữ nguyên): ① đồng bộ manifest
 - [ ] T14. `PUT /api/plugins/..` → 400 tên không hợp lệ (qua `guard_name`;
   id nhiều đoạn như `../x` không khớp route → 404, cũng an toàn).
 
-## 14. CẢI TIẾN DIALOG + EPUB META + XÓA FILE GỐC (đề xuất user 07/09/2026, chưa triển khai)
+## 14. CẢI TIẾN DIALOG + EPUB META + XÓA FILE GỐC (đề xuất user 07/09/2026, ĐÃ TRIỂN KHAI 08/09/2026)
 
 > Cả 3 mục đều tương thích ngược (payload/ctx chỉ thêm field mới, thiếu = hành vi cũ).
-> Triển khai gợi ý: 1 commit `plugins/epub.py` + route enrich (P1) → 1 commit UI dialog (P2)
-> → 1 commit `delete_source` backend + UI (P3). Mỗi commit kèm test như cũ.
+> Đã triển khai: P1 (`cafbed3`) → P2+A (`88127b5`) → P3 (`5dc22cc`). Mỗi commit kèm test.
 
 ### P1. EPUB tự lấy tiêu đề/tác giả từ project info
 

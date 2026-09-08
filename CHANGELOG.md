@@ -23,6 +23,14 @@ Mọi thay đổi đáng chú ý của dự án được ghi tại đây, theo
   (`ValueError` → 400, lỗi lạ → 500), `GET .../download` (chỉ `.epub`/`.zip`, chặn traversal).
 - UI: nút 🧰 Công cụ (dialog render động theo plugin bật, `web/js/tools.js`) + card
   E. Plugin công cụ ở Cài đặt (render cả nhóm tắt để bật lại).
+- Dialog Công cụ (§14): nút ✕ góc phải + dòng scope (số/tên file đã chọn, tối đa 5 tên),
+  chặn convert khi chưa chọn file, render kết quả chi tiết từng file trong dialog.
+- EPUB tự lấy title/author từ project info khi payload để trống (route enrich `ctx`,
+  plugin giữ thuần không chạm DB).
+- Convert thêm `delete_source` (checkbox `Xóa file gốc`, mặc định tắt): chỉ xóa sau khi
+  ghi xong, lỗi xóa giữ file mới + ghi `errors`, trả thêm `{"deleted": [...]}`.
+- `GET /api/plugins` tách nhóm `broken` (bật nhưng import hỏng) khỏi `disabled`;
+  PUT/POST plugin từ chối JSON không phải object (400).
 
 ### Added — Phase 4 (Preview + Doc Viewer)
 - Vendor offline `web/vendor/` (commit kèm, manifesto §9): `marked.min.js` 18.0.11
