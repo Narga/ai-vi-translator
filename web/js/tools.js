@@ -29,7 +29,13 @@ async function openToolDlg() {
         if ($('toolAuthor')) $('toolAuthor').value = info.author || '';
     } catch (e) {}
     const n = _sel ? _sel.size : 0;
-    if ($('toolScope')) $('toolScope').textContent = n ? `${n} file đã chọn` : 'toàn bộ results/';
+    if ($('toolScope')) $('toolScope').textContent = n ? `Đã chọn ${n} file` : 'Chưa chọn file nào';
+    if ($('toolFiles')) {
+        const sel = _sel ? [..._sel] : [];
+        $('toolFiles').textContent = sel.length
+            ? sel.slice(0, 5).join(', ') + (sel.length > 5 ? `… (+${sel.length - 5} nữa)` : '')
+            : 'EPUB build toàn bộ results/; convert cần chọn file trước.';
+    }
     toolDlg.showModal();
 }
 async function runToolAction(pid, act) {
@@ -38,6 +44,10 @@ async function runToolAction(pid, act) {
         target: $('toolTarget') ? $('toolTarget').value : 'md',
         title: $('toolTitle') ? $('toolTitle').value : '',
         author: $('toolAuthor') ? $('toolAuthor').value : '' };
+    if (pid === 'convert' && !body.files.length) {
+        toast('Chọn file trước khi chuyển đổi.', true);
+        return; // không bắn request vô nghĩa (§14.P2)
+    }
     try {
         const r = await fetch(`/api/plugins/${encodeURIComponent(pid)}/${encodeURIComponent(act)}`,
             { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(J);
@@ -48,8 +58,21 @@ async function runToolAction(pid, act) {
             a.className = 'btn pri';
             $('toolResult').innerHTML = '';
             $('toolResult').appendChild(a);
-        } else {
-            toast(`Xong: ${r.converted ? r.converted.length : 0} chuyển, bỏ qua ${r.skipped ? r.skipped.length : 0}.`);
+        } else { // convert: render chi tiết từng file (§14.A) thay vì chỉ toast count
+            const lines = (r.converted || []).map(c => `${c.old} → ${c.new}`)
+                .concat((r.deleted || []).map(d => `đã xóa ${d}`))
+                .concat(Object.entries(r.errors || {}).map(([f, e]) => `${f}: LỖI — ${e}`))
+                .concat((r.skipped || []).map(f => `${f}: bỏ qua (không phải text)`));
+            const box = $('toolResult');
+            box.innerHTML = '';
+            const ul = document.createElement('ul');
+            (lines.length ? lines : ['Không có gì để chuyển.']).forEach(t => {
+                const li = document.createElement('li');
+                li.textContent = t;
+                ul.appendChild(li);
+            });
+            box.appendChild(ul);
+            toast(`Xong: ${r.converted ? r.converted.length : 0} chuyển.`);
         }
         listFiles();
     } catch (e) { toast(e.message, true); }

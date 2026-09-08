@@ -77,7 +77,9 @@
 <button class="btn pri" onclick="sendGo()">Gửi →</button></div>
 </dialog>
 <dialog id="toolDlg" aria-labelledby="toolDlgT">
-<h3 id="toolDlgT">🧰 Công cụ plugin — <span id="toolScope"></span></h3>
+<div class="row"><h3 id="toolDlgT" style="margin:0">🧰 Công cụ plugin</h3><button class="icon-btn" onclick="toolDlg.close()" aria-label="Đóng công cụ" title="Đóng" style="margin-left:auto">✕</button></div>
+<p id="toolScope"></p>
+<p id="toolFiles" class="f7"></p>
 <div class="row"><label>Chuyển từ <select id="toolSide"><option value="sources">Nguồn</option><option value="results">Kết quả</option></select></label>
 <label>sang <select id="toolTarget"><option value="txt">TXT</option><option value="md">Markdown</option><option value="html">HTML</option></select></label></div>
 <div class="row"><label>Tiêu đề sách (EPUB) <input id="toolTitle" size="30"></label>

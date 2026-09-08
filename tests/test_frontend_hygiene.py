@@ -153,11 +153,13 @@ def test_tools_wiring_and_safety():
     assert 'id="toolDlg"' in html and 'aria-labelledby="toolDlgT"' in html
     assert 'aria-label="Đóng công cụ"' in html
     for i in ("toolBody", "toolSide", "toolTarget", "toolTitle",
-              "toolAuthor", "toolScope", "toolResult", "plugList"):
+              "toolAuthor", "toolScope", "toolFiles", "toolResult", "plugList"):
         assert f'id="{i}"' in html, f"thiếu #{i} trong HTML"
     assert "js/tools.js" in html
+    assert ">✕</button>" in html  # nút X góc dialog (§14.P2)
     s = _src("tools.js")
     assert "document.createElement" in s and ".textContent" in s
+    assert "Chọn file trước khi chuyển đổi" in s  # chặn convert khi chưa chọn file
     non_empty = [m for m in _re.findall(r"\.innerHTML\s*=\s*([^;]+);", s)
                  if m.strip() not in ("''", '""')]
     assert not non_empty, f"tools.js gán innerHTML không rỗng: {non_empty}"
