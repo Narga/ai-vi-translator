@@ -982,8 +982,11 @@ Thứ tự chốt (theo review ngoài, giữ nguyên): ① đồng bộ manifest
 - Spec: tách mỗi file đã chọn thành nhiều phần theo số ký tự.
   - `max_chars`: input text (`inputmode="numeric"`, KHÔNG spinner), validate int > 0 → 400 nếu sai;
     default = `$('sMax').value` (Chunk Size cấu hình) || 16000; backend fallback 16000.
-  - Ranh giới cắt: ⏳ CHỜ CHỌN (Q3) — (a) ngắt tự nhiên tái dùng `core.chunker.split_text`
-    (khớp chunk dịch, đề xuất) hay (b) cắt cứng đúng N ký tự.
+  - Ranh giới cắt: ngắt tự nhiên, tái dùng `core.chunker.split_text` NGUYÊN TRẠNG (đã chốt Q3).
+    ĐÃ KIỂM CHỨNG: `split_text` đệ quy mọi phần > max nên output LUÔN ≤ max
+    (300 trials ngẫu nhiên 100–25000 chars, max 500/2000/10000 — không chunk nào vượt).
+    Ràng buộc "chỉ giảm không tăng" của user thỏa sẵn, không sửa core; G3 thêm test
+    bất biến max này.
   - Tên phần: `{stem}_{i:03d}{ext}` (width 3 cố định; `:03d` tự nở qua 999, không tràn);
     va chạm → `unique_name` từng phần. Binary → skipped, file mất → errors (như convert).
   - Trả `{"split": [{old, new: [...]}], "skipped": [...], "errors": {...}}`.
@@ -991,14 +994,17 @@ Thứ tự chốt (theo review ngoài, giữ nguyên): ① đồng bộ manifest
     nhét vào convert (split/merge không phải chuyển định dạng; registry +1 dòng).
 - Test: md 5000 chars + max_chars=2000 → 3 phần đúng tên; sai max_chars → 400; binary skip.
 
-### F4. Ghép file (action `merge`, cùng plugin `splitmerge`) — PHÂN TÍCH + CHỜ CHỌN
+### F4. Ghép file (action `merge`, cùng plugin `splitmerge`) — ĐÃ CHỐT Q1+Q2
+
+- Thứ tự: `order=select` (mặc định, đúng thứ tự click từ `_sel`) + `order=name` (sort A–Z backend).
+- Dải phân cách: 1 dòng trống `\n\n` cố định (khớp quy ước ghép của app).
 
 Tình huống đã rà:
 
 | # | Tình huống | Xử lý đề xuất |
 |---|---|---|
-| 1 | Thứ tự ghép | `_sel` là Set giữ đúng thứ tự click → `order=select` (mặc định) khả thi nguyên trạng; thêm `order=name` sort A–Z ở backend. Không đọc được "thứ tự hiển thị sau filter" (filter chỉ ẩn, không sắp lại selection) — ngoài phạm vi. |
-| 2 | Dải phân cách giữa các file | ⏳ CHỜ CHỌN (Q2): (a) nối trần, (b) 1 dòng trống `\n\n` (khớp quy ước ghép của app, đề xuất), (c) dòng trống + header tên file. |
+| 1 | Thứ tự ghép | ĐÃ CHỐT Q1: `order=select` (mặc định) + `order=name` sort A–Z backend. Không đọc "thứ tự hiển thị sau filter" — ngoài phạm vi. |
+| 2 | Dải phân cách giữa các file | ĐÃ CHỐT Q2: 1 dòng trống `\n\n` cố định (khớp quy ước ghép app). |
 | 3 | Lẫn đuôi file (md+html) | Nối cơ học nguyên bytes-text, không chuyển đổi; ext output = ext file đầu tiên; ghi chú trong guide dialog. Không từ chối (đúng "cơ học"). |
 | 4 | File binary/lẫn | `read_text_strict` lỗi → bỏ vào `skipped`, vẫn ghép phần còn lại; toàn bộ skip → 400. |
 | 5 | Tên output | Input text prefill `{stem_file_đầu}_gop{ext}` (sửa được) + `unique_name` chống đè. Không dropdown mẫu (YAGNI). |
@@ -1009,28 +1015,24 @@ Tình huống đã rà:
 - Trả `{"merged": name, "parts": n, "skipped": [...], "errors": {...}}`.
 - Test: 3 file theo click-order ngược tên + order=name → thứ tự đúng cả 2 mode; lẫn binary → skip.
 
-### F5. Dialog hay trang Công cụ riêng? (Ý KIẾN + CHỜ CHỌN Q4)
+### F5. Dialog + khung tiến trình kiểu Nhật ký hệ thống (ĐÃ CHỐT: giữ dialog + thêm log)
 
-- Trang riêng nghĩa là: tab/sidebar mới, list file riêng (copy hoặc refactor `listFiles`),
-  panel tác vụ (nút + tùy chọn + guide + tiến trình) thay vị trí 2 editor.
-- So sánh:
+- Trả lời Q4: **có, được** — `tlog` + `#wTerm` chỉ là div + append `textContent` + autoscroll
+  (~6 dòng JS, CSS đã có `#wTerm`; dialog dùng lại selector hoặc id riêng `toolLog` + 3 dòng CSS).
+- Nhưng log chỉ "thật" khi kết quả về dần. Hiện 1 request = 1 response cuối → log trang trí.
+  Phương án thật, không cần backend/SSE: frontend gọi **1 POST/file** tuần tự cho action
+  nhiều-file (convert/split), 1 POST cho epub/merge; mỗi file xong ghi 1 dòng log ngay.
+  Backend đã chịu per-file (viết dần từng file) nên không mất tính atomic nào đang có.
+  Cost ~30 dòng trong `runToolAction`. Lỗi giữa chừng → các file trước vẫn giữ + log đỏ dòng lỗi.
+- Ý kiến giữ nguyên: **giữ dialog** (bảng F5 cũ còn hiệu lực); thêm `toolLog` + gọi per-file
+  thay vì trang riêng. Trang riêng chỉ khi ≥4 plugin hoặc tác vụ dài.
 
-|  | Dialog hiện tại | Trang riêng |
-|---|---|---|
-| Chọn file ↔ tùy chọn cạnh nhau | Không (đóng dialog mới đổi selection) | Có |
-| Chỗ cho guide + tiến trình | Chật khi ≥4 plugin | Rộng |
-| Diff code ước tính | +~120 dòng (F1–F4) | +~300 dòng + refactor list/selection, wiring tab mới |
-| Rủi ro | Thấp (dùng `_sel` sẵn) | 2 selection model lệch nhau, restore-tab, regress workspace |
-| Tiến trình streaming | Không cần (mọi action chạy trong giây, sync request) | Chỉ có ích khi có tác vụ dài |
+### Thứ tự triển khai (Q1–Q4 đã chốt)
 
-- Ý kiến: **giữ dialog đợt này**. Mọi action (kể cả split/merge) đều sync-ngắn-per-file,
-  không cần progress streaming — lợi ích chính của trang riêng hiện không tồn tại.
-  F2 (fields theo action) đã giải được phàn nàn "form chật/không đúng chỗ" trong dialog.
-  Làm trang riêng khi: ≥4 plugin, hoặc xuất hiện tác vụ chạy lâu cần progress/log.
-  Không làm nửa vời (nhúng dialog vào trang = tốn cả 2 phía).
+G1 (F1 scope toggle) → G2 (F2 fields + nhãn Tạo + `toolLog`) → G3 (split + gọi per-file) →
+G4 (merge), mỗi commit kèm test như cũ.
 
-### Thứ tự triển khai (sau khi bạn chốt Q1–Q4)
-
-G1 (F1 scope toggle) → G2 (F2 fields + nhãn Tạo) → G3 (split) → G4 (merge),
-mỗi commit kèm test như cũ. F5 nếu chọn trang riêng → tách plan mới (to, không gộp).
+- Bối cảnh F5 (giữ để tham chiếu): trang riêng nghĩa là tab/sidebar mới, list file riêng
+  (copy hoặc refactor `listFiles`), panel tác vụ thay vị trí 2 editor; ước tính +~300 dòng
+  + rủi ro 2 selection model lệch nhau. Chỉ làm khi ≥4 plugin hoặc có tác vụ dài.
 
