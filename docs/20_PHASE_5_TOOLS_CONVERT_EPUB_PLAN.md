@@ -952,3 +952,85 @@ Thứ tự chốt (theo review ngoài, giữ nguyên): ① đồng bộ manifest
 | 4 | Checklist §9 mục 5, 6, 7, 11 còn `[ ]` dù code đã xong | **ĐÚNG** | Tick lại kèm hash commit/hash bằng chứng |
 | 5 | `docs/05` §1 legacy | **ĐÃ XONG từ vòng 3** | Banner LEGACY + SSOT `docs/20` đã commit (`55a029c`); không làm thêm |
 | 6 | Reviewer không chạy được pytest (thiếu tmp/pytest trong env họ) | **GHI NHẬN** | Maintainer chạy: full suite 186 passed + 1 đỏ có sẵn do `config.json` local (`default_prompt: bi_mat.txt`), đã chứng minh pass khi checkout config gốc |
+## 17. ĐỢT 2 — SCOPE MỞ RỘNG + CHIA/GHÉP FILE (đề xuất user 08/09/2026, CHƯA TRIỂN KHAI)
+
+> Nguyên tắc giữ nguyên: route generic không đổi (action mới tự lộ qua registry),
+> plugin thuần ctx+payload, tương thích ngược, mỗi ý 1 commit + test.
+
+### F1. Scope thu gọn/mở rộng (link (+N nữa))
+
+- Hiện trạng: `toolFiles` text thuần, 5 tên đầu + `(+N nữa)`.
+- Phương án: `(+N nữa)` thành `<button class="link">` toggle mở/gộp danh sách đầy đủ
+  (render lại bằng `textContent`, state trong biến JS, không request thêm).
+  Dialog là modal nên selection đóng băng trong lúc mở — list tĩnh là đủ, không cần sync.
+- Ý kiến: đồng ý, cost ~10 dòng. Không làm tooltip/ellipsis CSS riêng (YAGNI).
+
+### F2. Form theo từng action + đổi nhãn nút
+
+- Hiện trạng: title/author (chỉ EPUB dùng) và side/target/delete (chỉ convert dùng) nằm chung đầu dialog.
+- Phương án: action meta thêm `fields[]` khai báo generic, UI render fieldset dưới tên từng plugin:
+  `{"key","label","type": text|number|checkbox|select, "options"?, "default"?}`.
+  GET `/api/plugins` đã loại `handler`, giữ `fields` (JSON-safe) — plugin thứ 3+ không đụng UI.
+  - epub.build: fields title (text), author (text); label `Đóng sách` → **`Tạo`**.
+  - convert.convert: fields side (select), target (select), delete_source (checkbox, tắt).
+    Thay các input cứng `toolSide/toolTarget/toolDelete` hiện tại.
+- Ý kiến: đồng ý chuyển form + đổi nhãn. Đi generic `fields` thay vì hardcode khối EPUB
+  (chênh ~10 dòng, giữ đúng lời hứa "plugin sau khỏi đụng UI"). Giữ nút Đóng footer nguyên.
+
+### F3. Chia file (action `split`, plugin mới `splitmerge`)
+
+- Spec: tách mỗi file đã chọn thành nhiều phần theo số ký tự.
+  - `max_chars`: input text (`inputmode="numeric"`, KHÔNG spinner), validate int > 0 → 400 nếu sai;
+    default = `$('sMax').value` (Chunk Size cấu hình) || 16000; backend fallback 16000.
+  - Ranh giới cắt: ⏳ CHỜ CHỌN (Q3) — (a) ngắt tự nhiên tái dùng `core.chunker.split_text`
+    (khớp chunk dịch, đề xuất) hay (b) cắt cứng đúng N ký tự.
+  - Tên phần: `{stem}_{i:03d}{ext}` (width 3 cố định; `:03d` tự nở qua 999, không tràn);
+    va chạm → `unique_name` từng phần. Binary → skipped, file mất → errors (như convert).
+  - Trả `{"split": [{old, new: [...]}], "skipped": [...], "errors": {...}}`.
+  - Nhà mới: plugin `plugins/splitmerge.py` ("Chia/Ghép file", actions split/merge) thay vì
+    nhét vào convert (split/merge không phải chuyển định dạng; registry +1 dòng).
+- Test: md 5000 chars + max_chars=2000 → 3 phần đúng tên; sai max_chars → 400; binary skip.
+
+### F4. Ghép file (action `merge`, cùng plugin `splitmerge`) — PHÂN TÍCH + CHỜ CHỌN
+
+Tình huống đã rà:
+
+| # | Tình huống | Xử lý đề xuất |
+|---|---|---|
+| 1 | Thứ tự ghép | `_sel` là Set giữ đúng thứ tự click → `order=select` (mặc định) khả thi nguyên trạng; thêm `order=name` sort A–Z ở backend. Không đọc được "thứ tự hiển thị sau filter" (filter chỉ ẩn, không sắp lại selection) — ngoài phạm vi. |
+| 2 | Dải phân cách giữa các file | ⏳ CHỜ CHỌN (Q2): (a) nối trần, (b) 1 dòng trống `\n\n` (khớp quy ước ghép của app, đề xuất), (c) dòng trống + header tên file. |
+| 3 | Lẫn đuôi file (md+html) | Nối cơ học nguyên bytes-text, không chuyển đổi; ext output = ext file đầu tiên; ghi chú trong guide dialog. Không từ chối (đúng "cơ học"). |
+| 4 | File binary/lẫn | `read_text_strict` lỗi → bỏ vào `skipped`, vẫn ghép phần còn lại; toàn bộ skip → 400. |
+| 5 | Tên output | Input text prefill `{stem_file_đầu}_gop{ext}` (sửa được) + `unique_name` chống đè. Không dropdown mẫu (YAGNI). |
+| 6 | Tổng dung lượng lớn | Không cap cứng (local single-user; 100 chương × 40KB vẫn nhẹ); đọc/ghi theo pattern hiện có. |
+| 7 | Side | Dùng side đã chọn (dropdown chung như convert); file chọn ở tab nào thì chọn side đó — ghi 1 dòng guide. |
+| 8 | Xóa file gốc sau ghép | KHÔNG làm đợt này (có `delete_source` ở convert làm mẫu; thêm khi bạn yêu cầu). |
+
+- Trả `{"merged": name, "parts": n, "skipped": [...], "errors": {...}}`.
+- Test: 3 file theo click-order ngược tên + order=name → thứ tự đúng cả 2 mode; lẫn binary → skip.
+
+### F5. Dialog hay trang Công cụ riêng? (Ý KIẾN + CHỜ CHỌN Q4)
+
+- Trang riêng nghĩa là: tab/sidebar mới, list file riêng (copy hoặc refactor `listFiles`),
+  panel tác vụ (nút + tùy chọn + guide + tiến trình) thay vị trí 2 editor.
+- So sánh:
+
+|  | Dialog hiện tại | Trang riêng |
+|---|---|---|
+| Chọn file ↔ tùy chọn cạnh nhau | Không (đóng dialog mới đổi selection) | Có |
+| Chỗ cho guide + tiến trình | Chật khi ≥4 plugin | Rộng |
+| Diff code ước tính | +~120 dòng (F1–F4) | +~300 dòng + refactor list/selection, wiring tab mới |
+| Rủi ro | Thấp (dùng `_sel` sẵn) | 2 selection model lệch nhau, restore-tab, regress workspace |
+| Tiến trình streaming | Không cần (mọi action chạy trong giây, sync request) | Chỉ có ích khi có tác vụ dài |
+
+- Ý kiến: **giữ dialog đợt này**. Mọi action (kể cả split/merge) đều sync-ngắn-per-file,
+  không cần progress streaming — lợi ích chính của trang riêng hiện không tồn tại.
+  F2 (fields theo action) đã giải được phàn nàn "form chật/không đúng chỗ" trong dialog.
+  Làm trang riêng khi: ≥4 plugin, hoặc xuất hiện tác vụ chạy lâu cần progress/log.
+  Không làm nửa vời (nhúng dialog vào trang = tốn cả 2 phía).
+
+### Thứ tự triển khai (sau khi bạn chốt Q1–Q4)
+
+G1 (F1 scope toggle) → G2 (F2 fields + nhãn Tạo) → G3 (split) → G4 (merge),
+mỗi commit kèm test như cũ. F5 nếu chọn trang riêng → tách plan mới (to, không gộp).
+
