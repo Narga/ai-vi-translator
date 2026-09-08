@@ -48,6 +48,48 @@ def _split_action(ctx, payload):
     return {"split": split, "skipped": skipped, "errors": errors}
 
 
+def _merge_action(ctx, payload):
+    files = payload.get("files") or []
+    side = payload.get("side", "sources")
+    order = (payload.get("order") or "select").lower()
+    if side not in ("sources", "results"):
+        raise ValueError("side phải là sources|results")
+    if order not in ("select", "name"):
+        raise ValueError("order phải là select|name")
+    names = [f for f in files if isinstance(f, str) and f.strip()]
+    if len(names) < 2:
+        raise ValueError("cần ít nhất 2 file để ghép")
+    if order == "name":
+        names = sorted(names)  # A–Z; mặc định giữ đúng thứ tự đã chọn (§17.Q1)
+    src_dir = ctx["sources"] if side == "sources" else ctx["results"]
+    texts, skipped, errors = [], [], {}
+    for name in names:
+        try:
+            clean = guard_name(name)
+        except ValueError as e:
+            errors[name] = str(e)
+            continue
+        try:
+            texts.append(read_text_strict(src_dir / clean))
+        except (ValueError, FileNotFoundError) as e:  # binary/mất → skip-ghép tiếp
+            if isinstance(e, ValueError) and "UTF-8" in str(e):
+                skipped.append(clean)
+            else:
+                errors[clean] = str(e)
+    if not texts:
+        raise ValueError("không có file text nào để ghép")
+    want = (payload.get("name") or "").strip()
+    if not want:  # mặc định {stem_file_đầu}_gop{ext_file_đầu}, nối cơ học giữ nguyên ext
+        f0 = names[0]
+        dot = f0.rfind(".")
+        stem, ext = (f0[:dot], f0[dot:]) if dot > 0 else (f0, ".txt")
+        want = f"{stem}_gop{ext}"
+    out_name = unique_name(src_dir, guard_name(want))  # tên xấu → 400
+    atomic_write_text(src_dir / out_name, "\n\n".join(texts))  # dải phân cách Q2
+    return {"merged": out_name, "parts": len(texts),
+            "skipped": skipped, "errors": errors}
+
+
 PLUGIN = {
     "id": "splitmerge",
     "name": "Chia/Ghép file",
@@ -64,6 +106,20 @@ PLUGIN = {
                  "options": [["sources", "Nguồn"], ["results", "Kết quả"]],
                  "default": "sources"},
                 {"key": "max_chars", "label": "Ký tự/phần", "type": "number"},
+            ],
+        },
+        "merge": {
+            "label": "Ghép file",
+            "description": "files[] + order + name → 1 file nối cơ học",
+            "handler": _merge_action,
+            "fields": [
+                {"key": "side", "label": "Ghép từ", "type": "select",
+                 "options": [["sources", "Nguồn"], ["results", "Kết quả"]],
+                 "default": "sources"},
+                {"key": "order", "label": "Thứ tự", "type": "select",
+                 "options": [["select", "Thứ tự đã chọn"], ["name", "Tên A–Z"]],
+                 "default": "select"},
+                {"key": "name", "label": "Tên file ghép", "type": "text"},
             ],
         },
     },

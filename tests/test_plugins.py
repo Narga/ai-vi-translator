@@ -10,7 +10,7 @@ from plugins import convert as convert_plugin
 from plugins import list_status, load_plugins, set_enabled
 from plugins import splitmerge
 from plugins.epub import SimpleEpubPacker, _build_action, _natural_key, _xml_safe_body
-from plugins.splitmerge import _split_action
+from plugins.splitmerge import _merge_action, _split_action
 
 
 @pytest.fixture
@@ -232,6 +232,39 @@ def test_split_action_bad_max_and_short_and_binary(tmp_path):
     assert out["split"] == []  # ngắn hơn max → skip; binary → skip; mất → errors
     assert out["skipped"] == ["ngan.md", "bin.md"]
     assert "mat.md" in out["errors"]
+
+
+def test_merge_action_select_and_name_order(tmp_path):
+    ctx = _ctx(tmp_path)
+    (ctx["sources"] / "c.md").write_text("C", encoding="utf-8")
+    (ctx["sources"] / "a.md").write_text("A", encoding="utf-8")
+    (ctx["sources"] / "b.md").write_text("B", encoding="utf-8")
+    r = _merge_action(ctx, {"files": ["c.md", "a.md", "b.md"], "side": "sources"})
+    assert r["merged"] == "c_gop.md" and r["parts"] == 3  # giữ thứ tự đã chọn
+    assert (ctx["sources"] / "c_gop.md").read_text(encoding="utf-8") == "C\n\nA\n\nB"
+    r = _merge_action(ctx, {"files": ["c.md", "a.md", "b.md"], "order": "name",
+                            "name": "gop2.md"})
+    assert r["merged"] == "gop2.md"
+    assert (ctx["sources"] / "gop2.md").read_text(encoding="utf-8") == "A\n\nB\n\nC"
+
+
+def test_merge_action_mixed_ext_binary_and_validation(tmp_path):
+    ctx = _ctx(tmp_path)
+    (ctx["sources"] / "x.md").write_text("X", encoding="utf-8")
+    (ctx["sources"] / "y.html").write_text("<p>Y</p>", encoding="utf-8")
+    (ctx["sources"] / "z.bin").write_bytes(b"\xff\xfe binary")
+    r = _merge_action(ctx, {"files": ["x.md", "y.html", "z.bin"]})
+    assert r["merged"] == "x_gop.md"  # ext theo file đầu, nối cơ học không convert
+    assert (ctx["sources"] / "x_gop.md").read_text(encoding="utf-8") == "X\n\n<p>Y</p>"
+    assert r["skipped"] == ["z.bin"] and r["parts"] == 2
+    with pytest.raises(ValueError, match="ít nhất 2 file"):
+        _merge_action(ctx, {"files": ["x.md"]})
+    with pytest.raises(ValueError, match="order"):
+        _merge_action(ctx, {"files": ["x.md", "y.html"], "order": "x"})
+    with pytest.raises(ValueError, match="không có file text"):
+        _merge_action(ctx, {"files": ["z.bin", "mat.md"]})
+    r = _merge_action(ctx, {"files": ["x.md", "y.html"], "name": "x_gop.md"})
+    assert r["merged"] == "x_gop_conflict.md"  # va chạm không đè
 
 
 def test_epub_build_action_defaults_and_order(tmp_path):

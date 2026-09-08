@@ -159,6 +159,7 @@ def test_tools_wiring_and_safety():
     s = _src("tools.js")
     assert "renderToolField" in s and "toolLog" in s  # fields generic + log (§17.F2/F5)
     assert "per_file" in s  # gọi 1 POST/file cho action nhiều-file (§17.F5)
+    assert "_gop" in s  # prefill tên file ghép (§17.F4.5)
     assert "renderScope" in s and "(gộp lại)" in s  # scope toggle (§17.F1)
     assert "document.createElement" in s and ".textContent" in s
     assert "Chọn file trước khi chuyển đổi" in s  # chặn convert khi chưa chọn file

@@ -27,6 +27,8 @@ async function openToolDlg() {
         });
         box.appendChild(sec);
     });
+    _toolSel = _sel ? [..._sel] : [];
+    _toolExpanded = false;
     // Prefill các field title/author từ info project (endpoint .../info đã có),
     // max_chars mặc định = Chunk Size cấu hình
     try {
@@ -36,8 +38,13 @@ async function openToolDlg() {
     } catch (e) {}
     const mx = ($('sMax') && $('sMax').value) || 16000;
     document.querySelectorAll('#toolBody [data-key="max_chars"]').forEach(el => { if (!el.value) el.value = mx; });
-    _toolSel = _sel ? [..._sel] : [];
-    _toolExpanded = false;
+    // Prefill tên file ghép: {stem_file_đầu}_gop{ext} (sửa được, §17.F4.5)
+    document.querySelectorAll('#toolBody [data-act="merge"][data-key="name"]').forEach(el => {
+        if (!el.value && _toolSel.length) {
+            const f0 = _toolSel[0], dot = f0.lastIndexOf('.');
+            el.value = (dot > 0 ? f0.slice(0, dot) : f0) + '_gop' + (dot > 0 ? f0.slice(dot) : '.txt');
+        }
+    });
     renderScope();
     toolDlg.showModal();
 }
@@ -122,7 +129,7 @@ async function runToolAction(pid, act) {
     const jobs = (meta.per_file && files.length ? files.map(f => [f]) : [files])
         .map(fs => ({ ...fixed, files: fs }));
     toolLog(`▶ ${pid}/${act}: ${files.length ? files.length + ' file' : 'toàn bộ results/'}`);
-    const acc = { converted: [], deleted: [], split: [], skipped: [], errors: {} };
+    const acc = { converted: [], deleted: [], split: [], merged: [], skipped: [], errors: {} };
     let dl = null; // artifact tải về (epub): chỉ có ở gọi gộp
     for (let i = 0; i < jobs.length; i++) {
         const body = jobs[i];
@@ -131,6 +138,7 @@ async function runToolAction(pid, act) {
             const r = await fetch(`/api/plugins/${encodeURIComponent(pid)}/${encodeURIComponent(act)}`,
                 { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(J);
             if (r.path) { dl = { r, body }; break; }
+            if (r.merged) acc.merged.push({ name: r.merged, parts: r.parts });
             ['converted', 'deleted', 'split', 'skipped'].forEach(k => { (r[k] || []).forEach(x => acc[k].push(x)); });
             Object.assign(acc.errors, r.errors || {});
             if (jobs.length > 1) toolLog(tag + 'xong');
@@ -151,6 +159,7 @@ async function runToolAction(pid, act) {
         const lines = acc.converted.map(c => `${c.old} → ${c.new}`)
             .concat(acc.deleted.map(d => `đã xóa ${d}`))
             .concat(acc.split.map(s => `${s.old} → ${s.new.length} phần`))
+            .concat(acc.merged.map(m => `Đã ghép ${m.parts} file → ${m.name}`))
             .concat(Object.entries(acc.errors).map(([f, e]) => `${f}: LỖI — ${e}`))
             .concat(acc.skipped.map(f => `${f}: bỏ qua`));
         const box = $('toolResult');

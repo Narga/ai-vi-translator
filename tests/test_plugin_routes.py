@@ -110,6 +110,20 @@ def test_split_action_via_route(app):
     assert s == 400
 
 
+def test_merge_action_via_route(app):
+    setup_proj(app)
+    req = urllib.request.Request(
+        app + "/api/projects/Sach/upload?side=results&filename=c2.md",
+        data="# Hai".encode(), method="POST")
+    with urllib.request.urlopen(req):
+        pass
+    s, _, b = call(app, "POST", "/api/plugins/splitmerge/merge",
+                   {"project": "Sach", "files": ["c2.md", "c1.md"],
+                    "side": "results", "order": "select"})
+    assert s == 200
+    assert json.loads(b)["merged"] == "c2_gop.md"  # giữ thứ tự đã chọn
+
+
 def test_epub_uses_project_meta_when_title_empty(app, tmp_path):
     assert call(app, "POST", "/api/projects",
                 {"slug": "Sach2", "title": "Truyện Meta", "author": "TG Meta"})[0] == 200
