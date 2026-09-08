@@ -31,6 +31,12 @@ Mọi thay đổi đáng chú ý của dự án được ghi tại đây, theo
   ghi xong, lỗi xóa giữ file mới + ghi `errors`, trả thêm `{"deleted": [...]}`.
 - `GET /api/plugins` tách nhóm `broken` (bật nhưng import hỏng) khỏi `disabled`;
   PUT/POST plugin từ chối JSON không phải object (400).
+- Đợt 2 Công cụ (§17): scope `(+N nữa)` bấm mở rộng; form render theo `fields` khai báo
+  trong action meta (plugin sau khỏi đụng UI); nút EPUB `Đóng sách` → `Tạo`;
+  khung `toolLog` kiểu Nhật ký hệ thống + frontend gọi 1 POST/file cho action `per_file`.
+- Plugin `splitmerge` mới: `split` (chia theo `max_chars`, mặc định = Chunk Size cấu hình,
+  ngắt tự nhiên tái dùng `split_text` đã kiểm chứng luôn ≤ max, tên `{stem}_001{ext}`)
+  và `merge` (ghép cơ học nối `\n\n`, `order` = thứ tự chọn/A–Z, tên prefill `{stem}_gop{ext}`).
 
 ### Added — Phase 4 (Preview + Doc Viewer)
 - Vendor offline `web/vendor/` (commit kèm, manifesto §9): `marked.min.js` 18.0.11

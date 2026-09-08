@@ -952,7 +952,11 @@ Thứ tự chốt (theo review ngoài, giữ nguyên): ① đồng bộ manifest
 | 4 | Checklist §9 mục 5, 6, 7, 11 còn `[ ]` dù code đã xong | **ĐÚNG** | Tick lại kèm hash commit/hash bằng chứng |
 | 5 | `docs/05` §1 legacy | **ĐÃ XONG từ vòng 3** | Banner LEGACY + SSOT `docs/20` đã commit (`55a029c`); không làm thêm |
 | 6 | Reviewer không chạy được pytest (thiếu tmp/pytest trong env họ) | **GHI NHẬN** | Maintainer chạy: full suite 186 passed + 1 đỏ có sẵn do `config.json` local (`default_prompt: bi_mat.txt`), đã chứng minh pass khi checkout config gốc |
-## 17. ĐỢT 2 — SCOPE MỞ RỘNG + CHIA/GHÉP FILE (đề xuất user 08/09/2026, CHƯA TRIỂN KHAI)
+## 17. ĐỢT 2 — SCOPE MỞ RỘNG + CHIA/GHÉP FILE (đề xuất user 08/09/2026, ĐÃ TRIỂN KHAI)
+
+> Đã triển khai: G1 (`41bd9a7`) → G2 (`6037d55`) → G3 (`cd823b8`) → G4 (`eeaef76`).
+> Mục này giữ ở mức đặc tả (kèm test trong từng commit); code là nguồn chuẩn,
+> không copy full snippet như §2–§7.
 
 > Nguyên tắc giữ nguyên: route generic không đổi (action mới tự lộ qua registry),
 > plugin thuần ctx+payload, tương thích ngược, mỗi ý 1 commit + test.
