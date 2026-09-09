@@ -37,6 +37,9 @@ Mọi thay đổi đáng chú ý của dự án được ghi tại đây, theo
 - Plugin `splitmerge` mới: `split` (chia theo `max_chars`, mặc định = Chunk Size cấu hình,
   ngắt tự nhiên tái dùng `split_text` đã kiểm chứng luôn ≤ max, tên `{stem}_001{ext}`)
   và `merge` (ghép cơ học nối `\n\n`, `order` = thứ tự chọn/A–Z, tên prefill `{stem}_gop{ext}`).
+- Dialog Công cụ gần full màn (`94vw`, khối plugin 2 cột grid, field mỗi dòng),
+  chỉ đóng qua nút + hỏi xác nhận (chặn cả Esc).
+- Restart server: 1 confirm duy nhất, toast báo tự tải lại sau ~4 giây (bỏ alert thứ hai).
 
 ### Added — Phase 4 (Preview + Doc Viewer)
 - Vendor offline `web/vendor/` (commit kèm, manifesto §9): `marked.min.js` 18.0.11

@@ -1,4 +1,6 @@
 listProjects().then(listFiles);loadMeta().then(loadProvDetail);loadPluginToggles();
+// toolDlg chỉ đóng qua nút + xác nhận: chặn Esc (backdrop vốn đã không đóng dialog)
+$('toolDlg').addEventListener('cancel', e => { e.preventDefault(); toolDlgClose(); });
 $('wProj').onchange=()=>{_wsSrc=null;_wsRes=null;_sel.clear();
 Object.assign(_flt,{sortBy:'name',sortOrder:'asc',keyword:''});
 const kw=$('fltKw');if(kw)kw.value='';listFiles();};

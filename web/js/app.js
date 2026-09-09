@@ -16,7 +16,7 @@ function loadScriptOnce(src){if(_loadedScripts[src])return _loadedScripts[src];
 _loadedScripts[src]=new Promise((resolve,reject)=>{const s=document.createElement('script');
 s.src=src;s.onload=resolve;s.onerror=()=>reject(new Error('Không tải được '+src));
 document.head.appendChild(s);});return _loadedScripts[src];}
-// toast dùng chung (thay alert; restart giữ alert vì reload xóa DOM)
+// toast dùng chung (thay alert; restart chỉ confirm 1 lần rồi toast + tự reload)
 function toast(msg, isErr){let d=$('toast');if(!d){d=document.createElement('div');d.id='toast';d.className='toast';document.body.appendChild(d);}
 d.textContent=msg;d.className='toast show'+(isErr?' err':'');clearTimeout(window._toastT);window._toastT=setTimeout(()=>{d.className='toast';},3000);}
 // SSE reader dùng chung (startTl + bulk + merge)
@@ -31,7 +31,7 @@ else if(ev==='progress')h.onProgress&&h.onProgress(j);
 else if(ev==='done'){h.onDone&&h.onDone(j);return {done:j};}
 else if(ev==='error'){h.onError&&h.onError(j);return {error:j.error};}}}
 return {done:false};}
-async function restartSrv(){if(!confirm('Khởi động lại server? Trang sẽ tự tải lại.'))return;
+async function restartSrv(){if(!confirm('Khởi động lại server? Trang sẽ tự tải lại sau ~4 giây.'))return;
 try{await fetch('/api/restart',{method:'POST'}).then(J);}catch(e){}
-alert('Server đang khởi động lại… bấm OK rồi chờ 3 giây, trang tự tải lại.');
-setTimeout(()=>location.reload(),3000);}
+toast('Server đang khởi động lại — trang tự tải lại sau ~4 giây.');
+setTimeout(()=>location.reload(),4000);}

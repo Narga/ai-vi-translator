@@ -13,6 +13,7 @@ async function openToolDlg() {
     }
     _toolPlugins.forEach(p => {
         const sec = document.createElement('section');
+        sec.className = 'card';
         const h = document.createElement('h4');
         h.textContent = p.name;
         sec.appendChild(h);
@@ -93,6 +94,11 @@ function toolLog(msg, isErr) {
     t.appendChild(d);
     while (t.children.length > 200) t.removeChild(t.firstChild);
     t.scrollTop = t.scrollHeight;
+}
+// Đóng dialog: CHỈ qua nút + hỏi xác nhận (chặn cả phím Esc ở init.js)
+function toolDlgClose() {
+    if (confirm('Đóng dialog Công cụ? Tác vụ đang chạy dở sẽ không hiện kết quả tiếp.'))
+        toolDlg.close();
 }
 // Scope thu gọn/mở rộng (§17.F1): (+N nữa) là link toggle, render bằng textContent
 let _toolSel = [], _toolExpanded = false;

@@ -160,6 +160,14 @@ def test_tools_wiring_and_safety():
     assert "renderToolField" in s and "toolLog" in s  # fields generic + log (§17.F2/F5)
     assert "per_file" in s  # gọi 1 POST/file cho action nhiều-file (§17.F5)
     assert "_gop" in s  # prefill tên file ghép (§17.F4.5)
+    assert "toolDlgClose" in s  # đóng dialog chỉ qua nút + xác nhận
+    css = open(REPO / "web" / "css" / "app.css").read()
+    assert "#toolDlg{width:min(1060px,94vw)" in css  # dialog gần full màn
+    assert "#toolBody{display:grid" in css  # khối plugin theo cột
+    assert html.count('onclick="toolDlgClose()"') >= 2  # nút X + nút Đóng footer
+    assert "addEventListener('cancel'" in open(JS_DIR / "init.js").read()  # chặn Esc
+    app = _src("app.js")
+    assert "tự tải lại sau ~4 giây" in app and "alert('Server" not in app  # restart 1 confirm
     assert "renderScope" in s and "(gộp lại)" in s  # scope toggle (§17.F1)
     assert "document.createElement" in s and ".textContent" in s
     assert "Chọn file trước khi chuyển đổi" in s  # chặn convert khi chưa chọn file
