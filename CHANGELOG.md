@@ -6,7 +6,9 @@ Mọi thay đổi đáng chú ý của dự án được ghi tại đây, theo
 
 ## [Unreleased]
 
-### Added — Phase 5 (Plugin công cụ: convert + EPUB)
+## [3.2.0] - 2026-09-09 — Phase 5 (Plugin công cụ)
+
+### Added
 - Cơ chế plugin tối giản (`plugins/__init__.py`): registry tĩnh `_REGISTRY` (allowlist
   built-in, plugin mới mặc định không load), check enabled **trước** import,
   bật/tắt global `config/plugins.json` (đã `.gitignore`, thiếu key/file = bật),

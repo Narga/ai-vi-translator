@@ -1,7 +1,7 @@
 # LỘ TRÌNH PHÁT TRIỂN TƯƠNG LAI (FUTURE ROADMAP)
 > **Tài liệu**: Lưu trữ các tính năng nâng cao được dời lại từ Phase 1 & Phase 2 nhằm giữ cho lõi gửi–nhận của dự án luôn tinh gọn, nhẹ và không phát sinh lỗi.  
 > **Địa chỉ**: `docs/ROADMAP.md`
-> **Phiên bản**: v3.1.1 (06/09/2026) — 3b stabilization released (136 tests PASS) + Phase 4 completed (155 tests PASS + node 5/5); backlog chuẩn ở `docs/16_NEXT_PHASES.md`; kế hoạch Phase 5 (`docs/20_PHASE_5_TOOLS_CONVERT_EPUB_PLAN.md`) + Phase 6 (`docs/21_PHASE_6_UI_POLISH_PROPOSAL.md`).
+> **Phiên bản**: v3.2.0 (09/09/2026) — Phase 5 released (plugin convert/epub/splitmerge + trang Công cụ; chi tiết `CHANGELOG.md`); backlog chuẩn ở `docs/16_NEXT_PHASES.md`; Phase 6 (`docs/21_PHASE_6_UI_POLISH_PROPOSAL.md`).
 
 ---
 
@@ -108,14 +108,17 @@ File `workspace/app.db` **đã được tạo từ Phase 1** (v2.3) với 3 bả
 
 ---
 
-## 4. CÔNG CỤ EPUB & CHUYỂN ĐỔI ĐỊNH DẠNG 2 CHIỀU (PHASE 5 — kế hoạch `docs/20_*`)
+## 4. CÔNG CỤ EPUB & CHUYỂN ĐỔI ĐỊNH DẠNG 2 CHIỀU (PHASE 5 — ✅ HOÀN THÀNH v3.2.0, hồ sơ `docs/20_*`)
 
-1. **Đóng gói sách EPUB tối giản**:
-   * Chỉ nhận đầu vào là các file text (`.txt`, `.md`, `.html`), tự động ghép thành sách `.epub` tiêu chuẩn có mục lục TOC.
-2. **Chuyển đổi định dạng văn bản 2 chiều**:
+1. **Đóng gói sách EPUB tối giản** (plugin `epub`, artifact trung gian để biên tập tiếp trong Sigil):
+   * Chỉ nhận đầu vào là các file text (`.txt`, `.md`, `.html`), tự động ghép thành sách `.epub` tiêu chuẩn có mục lục TOC; title/author từ project info.
+2. **Chuyển đổi định dạng văn bản 2 chiều** (plugin `convert`, `core/convert.py`):
    * `Markdown (.md)` $\longleftrightarrow$ `Text thuần (.txt)`.
    * `HTML (.html)` $\longleftrightarrow$ `Markdown (.md)`.
-   * Áp dụng cho cả thư mục `sources/` và thư mục `results/`.
+   * Áp dụng cho cả thư mục `sources/` và thư mục `results/`; tùy chọn xóa file gốc.
+3. **Chia/Ghép file** (plugin `splitmerge`): chia theo `max_chars` (ngắt tự nhiên, luôn ≤ max) + ghép cơ học (thứ tự chọn/A–Z, nối `\n\n`).
+4. **Trang Công cụ riêng** ở sidebar: file list + selection độc lập, form theo `fields` khai báo, `toolLog` per-file.
+5. **Việc cần làm tiếp (test tay, `docs/20_*` §13 T1–T16)**: mở `.epub` trong Sigil/Calibre, convert/split/merge trên file thật.
 
 ---
 
@@ -156,7 +159,7 @@ File `workspace/app.db` **đã được tạo từ Phase 1** (v2.3) với 3 bả
 
 * OCR: tạm hoãn vào §6 trên, dùng tool ngoài.
 * OpenAI-compatible: đã đưa vào Phase 1, chọn explicit `--provider/--model`, không fallback.
-* Plugin: quy ước file (prompts/tools/providers), không framework động.
+* Plugin: plugin thật tối giản (registry tĩnh + bật/tắt global, không marketplace/sandbox); prompt mới = thêm file, provider mới = thêm file theo interface.
 * Single-user: FULL key hiển thị, sửa/xóa trực tiếp trong UI; model select nhìn thấy được + custom; thinking chỉ Gemini; lọc model client-side ở cả Settings và Workspace.
 * `main.py` là điểm vào chính; `run.py` CLI giữ nguyên là entry point được hỗ trợ (quyết định cuối §10.2 `docs/17_*` — đã bác đề xuất loại bỏ).
 * `config/providers.json` là SSOT provider; `config/config.json` chỉ chứa prefs app (`max_chunk_chars`, `api_delay_seconds`, `timeout_seconds`, `default_prompt`).
