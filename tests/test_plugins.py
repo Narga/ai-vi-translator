@@ -94,7 +94,17 @@ def test_broken_module_runtime_error_skipped(cfg_tmp, monkeypatch):
     assert load_plugins() == {}  # RuntimeError cũng bỏ qua, không crash
     # Bật nhưng load hỏng → nhóm broken, KHÔNG lẫn vào disabled
     assert list_status() == {"plugins": [], "disabled": [],
-                             "broken": [{"id": "broken", "name": "Broken"}]}  # RuntimeError cũng bỏ qua, không crash
+                             "broken": [{"id": "broken", "name": "Broken"}]}
+
+
+def test_malformed_plugin_meta_skipped(cfg_tmp, monkeypatch):
+    import sys
+    import types
+    bad = types.ModuleType("plugins.malformed")
+    bad.PLUGIN = {"id": "malformed", "name": "Sai"}  # thiếu actions → ValueError tường minh
+    monkeypatch.setitem(sys.modules, "plugins.malformed", bad)
+    monkeypatch.setattr(plugins, "_REGISTRY", (("malformed", "malformed", "Sai"),))
+    assert load_plugins() == {}  # không assert nào lọt qua cả khi python -O  # RuntimeError cũng bỏ qua, không crash
 
 
 def test_convert_action_changes_ext(tmp_path):

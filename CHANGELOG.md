@@ -40,6 +40,10 @@ Mọi thay đổi đáng chú ý của dự án được ghi tại đây, theo
 - Trang Công cụ riêng (§18, thay dialog): tab sidebar 🧰, 2 cột (file list độc lập
   + panel tác vụ: phạm vi/scope-toggle, fields theo plugin, kết quả, `toolLog`);
   vào trang/sau tác vụ/đổi project đều nạp lại; nút 🧰 ở Biên Dịch chuyển sang trang.
+- `requires_files` generic (convert/split/merge) thay hardcode id; selection stale
+  tự lọc theo danh sách thực tế; side tự theo tab; `goTools` hết nạp trùng;
+  registry validate tường minh (an toàn `python -O`); runtime test node
+  `test_tool_logic.mjs` 8/8.
 - Dialog Công cụ gần full màn (`94vw`, khối plugin 2 cột grid, field mỗi dòng),
   chỉ đóng qua nút + hỏi xác nhận (chặn cả Esc).
 - Restart server: 1 confirm duy nhất, toast báo tự tải lại sau ~4 giây (bỏ alert thứ hai).

@@ -45,8 +45,13 @@ def load_plugins():
         try:
             m = importlib.import_module(f"plugins.{mod_name}")
             meta = m.PLUGIN
-            assert set(("id", "name", "actions")) <= set(meta)
-            assert meta["id"] == pid  # registry và PLUGIN.id phải khớp
+            # Validate tường minh (KHÔNG dùng assert — bị loại khi chạy python -O).
+            if not isinstance(meta, dict) or not set(("id", "name", "actions")) <= set(meta):
+                raise ValueError(f"PLUGIN thiếu key id/name/actions: plugins.{mod_name}")
+            if meta["id"] != pid:  # registry và PLUGIN.id phải khớp
+                raise ValueError(f"PLUGIN.id {meta['id']!r} lệch registry {pid!r}")
+            if not isinstance(meta["actions"], dict):
+                raise ValueError(f"PLUGIN.actions phải là dict: plugins.{mod_name}")
             out[pid] = {
                 "meta": {
                     "id": meta["id"],

@@ -1,9 +1,8 @@
 // --- Trang Công cụ: danh sách file riêng + panel tác vụ render theo plugin bật ---
 let _toolPlugins = [];
 function goTools() {
+    // Click tab là đủ: handler sidebar (init.js) nạp file + panel — một nơi, không request lặp.
     document.querySelector('#side [data-v="tools"]').click();
-    loadToolFiles();
-    loadToolPanel();
 }
 async function loadToolPanel() {
     _toolPlugins = (await fetch('/api/plugins').then(J)).plugins || [];
@@ -91,6 +90,15 @@ function toolFieldValues(pid, act) {
     });
     return out;
 }
+// --- Logic thuần, test bằng node (tests/test_tool_logic.mjs), không chạm DOM ---
+function toolNeedsFiles(meta, files) {
+    return !!(meta && meta.requires_files && (!files || !files.length));
+}
+function toolPruneSel(sel, all) {
+    const keep = new Set(all);
+    return sel.filter(f => keep.has(f));
+}
+
 // Log kiểu Nhật ký hệ thống (§17.F5): div + textContent + autoscroll, cap 200 dòng
 function toolLog(msg, isErr) {
     const t = $('toolLog');
@@ -118,8 +126,8 @@ async function loadToolFiles() {
     _toolLists = { sources: d.sources || [], results: d.results || [] };
     // stale-guard: loại tên không còn tồn tại khỏi selection sau mỗi refresh
     // (delete_source, đổi tên/xóa ngoài, đổi project)
-    const all = new Set([..._toolLists.sources, ..._toolLists.results]);
-    _toolSel.forEach(f => { if (!all.has(f)) _toolSel.delete(f); });
+    const pruned = new Set(toolPruneSel([..._toolSel], [..._toolLists.sources, ..._toolLists.results]));
+    _toolSel.forEach(f => { if (!pruned.has(f)) _toolSel.delete(f); });
     $('toolTabSrc').className = 'btn' + (_toolTab === 'sources' ? ' pri' : '');
     $('toolTabRes').className = 'btn' + (_toolTab === 'results' ? ' pri' : '');
     const box = $('toolFileList');
@@ -195,7 +203,7 @@ async function runToolAction(pid, act) {
     const meta = ((_toolPlugins.find(p => p.id === pid) || {}).actions || {})[act] || {};
     const fixed = { project: $('wProj').value, ...toolFieldValues(pid, act) };
     const files = [..._toolSel];
-    if (meta.requires_files && !files.length) {
+    if (toolNeedsFiles(meta, files)) {
         toast('Chọn file trước khi chạy tác vụ.', true);
         return; // không bắn request vô nghĩa (generic theo meta, không hardcode id)
     }

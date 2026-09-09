@@ -222,8 +222,13 @@ def load_plugins():
         try:
             m = importlib.import_module(f"plugins.{mod_name}")
             meta = m.PLUGIN
-            assert set(("id", "name", "actions")) <= set(meta)
-            assert meta["id"] == pid  # registry và PLUGIN.id phải khớp
+            # Validate tường minh (KHÔNG dùng assert — bị loại khi chạy python -O, §19.2).
+            if not isinstance(meta, dict) or not set(("id", "name", "actions")) <= set(meta):
+                raise ValueError(f"PLUGIN thiếu key id/name/actions: plugins.{mod_name}")
+            if meta["id"] != pid:  # registry và PLUGIN.id phải khớp
+                raise ValueError(f"PLUGIN.id {meta['id']!r} lệch registry {pid!r}")
+            if not isinstance(meta["actions"], dict):
+                raise ValueError(f"PLUGIN.actions phải là dict: plugins.{mod_name}")
             out[pid] = {
                 "meta": {
                     "id": meta["id"],
@@ -960,7 +965,7 @@ Thứ tự chốt (theo review ngoài, giữ nguyên): ① đồng bộ manifest
 | 3 | `list_status` gộp plugin hỏng vào `disabled` gây hiểu nhầm | **ĐÚNG, nhẹ** | Thêm nhóm `broken` (bật nhưng load hỏng): response + UI khóa checkbox + nhãn lỗi + test |
 | 4 | Checklist §9 mục 5, 6, 7, 11 còn `[ ]` dù code đã xong | **ĐÚNG** | Tick lại kèm hash commit/hash bằng chứng |
 | 5 | `docs/05` §1 legacy | **ĐÃ XONG từ vòng 3** | Banner LEGACY + SSOT `docs/20` đã commit (`55a029c`); không làm thêm |
-| 6 | Reviewer không chạy được pytest (thiếu tmp/pytest trong env họ) | **GHI NHẬN** | Maintainer chạy: full suite 186 passed + 1 đỏ có sẵn do `config.json` local (`default_prompt: bi_mat.txt`), đã chứng minh pass khi checkout config gốc |
+| 6 | Reviewer không chạy được pytest (thiếu tmp/pytest trong env họ) | **GHI NHẬN** | Maintainer chạy 09/09/2026 tại `0c9c3f3`: full suite 196 passed + 1 đỏ có sẵn do `config.json` local (`default_prompt: bi_mat.txt` — ngoài Phase 5, đã chứng minh pass khi checkout config gốc); `node --check` + 2 test `.mjs` xanh |
 ## 17. ĐỢT 2 — SCOPE MỞ RỘNG + CHIA/GHÉP FILE (đề xuất user 08/09/2026, ĐÃ TRIỂN KHAI)
 
 > Đã triển khai: G1 (`41bd9a7`) → G2 (`6037d55`) → G3 (`cd823b8`) → G4 (`eeaef76`).
@@ -1080,4 +1085,13 @@ G4 (merge), mỗi commit kèm test như cũ.
   ngoài phạm vi plugin nhưng user yêu cầu cùng đợt — giữ, không revert.
 - `broken` tách khỏi `disabled` + PUT/POST từ chối JSON phi-object (§16): đã vào code/test/docs.
 - EPUB "bản trung gian biên tập tiếp trong Sigil" (§16.2): giữ nguyên scope.
+
+## 19. PHẢN BIỆN VÒNG 5 — 4 ĐIỂM MỨC THẤP (09/09/2026, đã triển khai)
+
+| # | Vấn đề | Kết luận | Xử lý |
+|---|---|---|---|
+| 1 | `goTools()` nạp trùng với handler sidebar (request dư, không sai) | **ĐÚNG, nhẹ** | `goTools()` chỉ click tab; nạp dồn về listener sidebar trong `init.js` |
+| 2 | Registry dùng `assert` validate metadata (mất tác dụng với `python -O`) | **ĐÚNG** | Validate tường minh + `raise ValueError`; test `-O` xanh, thêm test meta thiếu key |
+| 3 | Plan ghi số liệu test cố định "186 passed" gây hiểu nhầm | **ĐÚNG** | §16.6 ghi số mới + ngày + commit (`0c9c3f3`): 196 passed + 1 đỏ local |
+| 4 | Test frontend chỉ kiểm tra tĩnh | **ĐÚNG một nửa** | `tests/test_tool_logic.mjs` (pattern `vm` như batch): `toolNeedsFiles` + `toolPruneSel` 8/8 — logic thuần đã tách khỏi DOM để test được |
 
