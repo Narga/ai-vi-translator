@@ -171,7 +171,8 @@ def test_tools_wiring_and_safety():
     assert "tự tải lại sau ~4 giây" in app and "alert('Server" not in app  # restart 1 confirm
     assert "renderScope" in s and "(gộp lại)" in s  # scope toggle (§17.F1)
     assert "document.createElement" in s and ".textContent" in s
-    assert "Chọn file trước khi chuyển đổi" in s  # chặn convert khi chưa chọn file
+    assert "Chọn file trước khi chạy tác vụ" in s  # chặn files rỗng generic theo meta
+    assert "requires_files" in s and "stale-guard" in s and "syncSideFields" in s
     non_empty = [m for m in _re.findall(r"\.innerHTML\s*=\s*([^;]+);", s)
                  if m.strip() not in ("''", '""')]
     assert not non_empty, f"tools.js gán innerHTML không rỗng: {non_empty}"

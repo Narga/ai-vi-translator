@@ -39,6 +39,7 @@ def test_registry_loads_enabled_only(cfg_tmp):
     assert set(("meta", "actions")) <= set(loaded["convert"])
     meta = loaded["convert"]["meta"]["actions"]["convert"]
     assert meta["fields"] and meta["per_file"] is True  # form khai báo cho UI (§17.F2)
+    assert meta["requires_files"] is True  # chặn files rỗng ở UI, generic theo meta
     import json as _json
     _json.dumps(loaded["convert"]["meta"])  # meta JSON-safe, không lọt handler
 

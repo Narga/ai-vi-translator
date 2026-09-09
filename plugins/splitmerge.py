@@ -101,6 +101,7 @@ PLUGIN = {
             "description": "files[] + side + max_chars → file mới {stem}_001{ext}",
             "handler": _split_action,
             "per_file": True,  # frontend gọi 1 POST/file để log tiến trình (§17.F5)
+            "requires_files": True,  # frontend chặn files rỗng (thay hardcode theo id)
             "fields": [
                 {"key": "side", "label": "Chia từ", "type": "select",
                  "options": [["sources", "Nguồn"], ["results", "Kết quả"]],
@@ -112,6 +113,7 @@ PLUGIN = {
             "label": "Ghép file",
             "description": "files[] + order + name → 1 file nối cơ học",
             "handler": _merge_action,
+            "requires_files": True,  # frontend chặn files rỗng (backend vẫn 400 khi <2 file)
             "fields": [
                 {"key": "side", "label": "Ghép từ", "type": "select",
                  "options": [["sources", "Nguồn"], ["results", "Kết quả"]],

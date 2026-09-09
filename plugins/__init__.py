@@ -57,7 +57,8 @@ def load_plugins():
                     a: {"label": v.get("label", a),
                         "description": v.get("description", ""),
                         "fields": v.get("fields", []),  # khai báo form (§17.F2, JSON-safe)
-                        "per_file": bool(v.get("per_file", False))}  # frontend gọi 1 POST/file
+                        "per_file": bool(v.get("per_file", False)),  # frontend gọi 1 POST/file
+                        "requires_files": bool(v.get("requires_files", False))}  # chặn files rỗng ở UI
                     for a, v in meta["actions"].items()
                 },
                 },

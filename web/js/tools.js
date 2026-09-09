@@ -36,6 +36,7 @@ async function loadToolPanel() {
         });
         box.appendChild(sec);
     });
+    syncSideFields(); // mặc định theo tab đang mở, user vẫn sửa tay được
     // Prefill các field title/author từ info project (endpoint .../info đã có),
     // max_chars mặc định = Chunk Size cấu hình
     try {
@@ -105,12 +106,20 @@ function toolLog(msg, isErr) {
 let _toolTab = 'sources';
 let _toolLists = { sources: [], results: [] };
 const _toolSel = new Set();
-function toolTab(t) { _toolTab = t; _toolSel.clear(); loadToolFiles(); }
+function toolTab(t) { _toolTab = t; _toolSel.clear(); syncSideFields(); loadToolFiles(); }
+// side luôn theo tab đang chọn (selection lấy từ tab đó, tránh lệch thư mục)
+function syncSideFields() {
+    document.querySelectorAll('#toolBody [data-key="side"]').forEach(el => { el.value = _toolTab; });
+}
 async function loadToolFiles() {
     const s = $('wProj') && $('wProj').value;
     if (!s || !$('toolFileList')) return;
     const d = await fetch(`/api/projects/${encodeURIComponent(s)}/files`).then(J);
     _toolLists = { sources: d.sources || [], results: d.results || [] };
+    // stale-guard: loại tên không còn tồn tại khỏi selection sau mỗi refresh
+    // (delete_source, đổi tên/xóa ngoài, đổi project)
+    const all = new Set([..._toolLists.sources, ..._toolLists.results]);
+    _toolSel.forEach(f => { if (!all.has(f)) _toolSel.delete(f); });
     $('toolTabSrc').className = 'btn' + (_toolTab === 'sources' ? ' pri' : '');
     $('toolTabRes').className = 'btn' + (_toolTab === 'results' ? ' pri' : '');
     const box = $('toolFileList');
@@ -186,9 +195,9 @@ async function runToolAction(pid, act) {
     const meta = ((_toolPlugins.find(p => p.id === pid) || {}).actions || {})[act] || {};
     const fixed = { project: $('wProj').value, ...toolFieldValues(pid, act) };
     const files = [..._toolSel];
-    if (pid === 'convert' && !files.length) {
-        toast('Chọn file trước khi chuyển đổi.', true);
-        return; // không bắn request vô nghĩa (§14.P2)
+    if (meta.requires_files && !files.length) {
+        toast('Chọn file trước khi chạy tác vụ.', true);
+        return; // không bắn request vô nghĩa (generic theo meta, không hardcode id)
     }
     // per_file: 1 POST/file để log tiến trình dần (§17.F5); ngược lại 1 POST gộp
     const jobs = (meta.per_file && files.length ? files.map(f => [f]) : [files])

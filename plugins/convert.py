@@ -59,6 +59,7 @@ PLUGIN = {
             "description": "files[] + side + target → file mới đổi ext",
             "handler": _convert_action,
             "per_file": True,  # frontend gọi 1 POST/file để log tiến trình (§17.F5)
+            "requires_files": True,  # frontend chặn files rỗng (thay hardcode theo id)
             "fields": [
                 {"key": "side", "label": "Chuyển từ", "type": "select",
                  "options": [["sources", "Nguồn"], ["results", "Kết quả"]],

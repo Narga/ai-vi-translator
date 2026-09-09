@@ -1,4 +1,4 @@
-# 20. PHASE 5 — CƠ CHẾ PLUGIN + 2 PLUGIN SHIP KÈM (CONVERT, EPUB)
+# 20. PHASE 5 — CƠ CHẾ PLUGIN + 3 PLUGIN SHIP KÈM (CONVERT, EPUB, SPLITMERGE)
 
 > **Quyết định user (thay toàn bộ bản docs/20 cũ):**
 > 1. Đây là **plugin thật** — hệ thống có **cơ chế plugin tối giản**: bật/tắt,
@@ -29,8 +29,9 @@ plugins/
   __init__.py    loader + registry + bật/tắt  (~60 dòng)
   convert.py     plugin Chuyển đổi định dạng   (~150 dòng, dùng core/convert.py)
   epub.py        plugin Đóng sách EPUB         (~150 dòng, dùng core/convert.py)
+  splitmerge.py  plugin Chia/Ghép file         (đợt 2, §17)
 core/convert.py  6 hàm thuần txt/md/html       (~90 dòng, có unit test)
-config/plugins.json  {"convert": true, "epub": true} (thiếu key = bật)
+config/plugins.json  {"convert": true, "epub": true, "splitmerge": true} (thiếu key = bật)
 ```
 
 - Mỗi plugin = **1 module**, khai báo dict `PLUGIN` (id, tên, mô tả, version, actions).
@@ -44,7 +45,8 @@ config/plugins.json  {"convert": true, "epub": true} (thiếu key = bật)
 - Bật/tắt **hot-toggle**: `load_plugins()` đọc `config/plugins.json` mỗi lần gọi,
   hiệu lực ngay theo request, không restart. (Không hot-reload code plugin mới —
   chỉ toggle bật/tắt.)
-- UI: nút 🧰 Công cụ trong workspace render **động** từ `/api/plugins` (chỉ plugin bật);
+- UI: trang Công cụ riêng ở sidebar (§18, thay dialog cũ) render **động** từ
+  `/api/plugins` (chỉ plugin bật — form theo `fields` khai báo trong action meta);
   khối bật/tắt trong trang Cài đặt (tái dùng pattern `savePrefs`).
 
 ## 2. MÃ NGUỒN — `core/convert.py` (mới)
@@ -624,6 +626,10 @@ def _send_file(self, path: Path, filename: str):
 
 ## 7. MÃ NGUỒN — UI `web/js/tools.js` (mới, render động theo plugin bật)
 
+> **LỊCH SỬ — dialog đã gỡ.** Snippet dưới là bản dialog thời Commit E (giữ để trace).
+> Hiện hành: **trang Công cụ riêng** `#v-tools` (§18) — form render theo `fields`,
+> file list + selection độc lập, `toolLog`, không còn `toolDlg`/đóng/Esc.
+
 ```javascript
 // --- Dialog Công cụ: render động từ /api/plugins (chỉ plugin đang bật) ---
 let _toolPlugins = [];
@@ -756,7 +762,7 @@ async function loadPluginToggles() {
   400 cùng-định-dạng; epub build: mimetype đầu tiên + STORED, OPF parse XML được,
   spine = số file; download traversal (`../`) → 400; plugin tắt → 404.
 - `tests/test_frontend_hygiene.py`: `tools.js` không `innerHTML` chuỗi động
-  (render DOM + textContent), dialog `toolDlg` a11y, không tab mới.
+  (render DOM + textContent), trang `v-tools` đủ ID, không tab mới, không sót `toolDlg`.
 - `docs/04_*` bảng endpoint +41–44, CHANGELOG `[Unreleased]`, `docs/16_*` tick,
   `docs/05_*` §5 cập nhật (cơ chế plugin đã tồn tại — thay dòng "chưa làm").
 
@@ -777,7 +783,10 @@ async function loadPluginToggles() {
       runtime tự tạo default khi thiếu (thiếu file/key = bật built-in).
 7. [x] Commit nguyên tử đã thực hiện: Bước 0 (`149de37`) → A (`76d7891`) →
       B (`7c7a094`) → C (`cac3387`) → D (`a6631dd`) → E (`b43fb6d`) →
-      F (`2fb832b`) → fix vòng 3 (`55a029c`).
+      F (`2fb832b`) → fix vòng 3 (`55a029c`) → fix vòng 4 (`ee78c4b`) →
+      §14 P1 (`cafbed3`) → P2+A (`88127b5`) → P3 (`5dc22cc`) →
+      §17 G1 (`41bd9a7`) → G2 (`6037d55`) → G3 (`cd823b8`) → G4 (`eeaef76`) →
+      trang Công cụ (`fe8c830`) + docs đi kèm từng chặng.
 8. [x] (§12.2–3) Registry tĩnh + check enabled trước import; allowlist
       built-in, plugin mới mặc định tắt — **snippet §3 đã sửa**, không dùng
       `pkgutil.iter_modules` nữa.
@@ -796,7 +805,7 @@ md→txt strip markup theo thiết kế, không hứa giữ bold trong .txt);
 `.epub` trung gian mở được Calibre/librera/Sigil
 (thứ tự chương đúng, không trùng H1, không XML parse error — HTML méo còn sót
 sửa tiếp trong Sigil, không phải lỗi plugin);
-plugin tắt → biến mất khỏi dialog + action 404 (hot-toggle, không restart);
+plugin tắt → biến mất khỏi trang Công cụ + action 404 (hot-toggle, không restart);
 `pytest` xanh (bắt buộc) + `node --check` xanh nếu có Node (tùy môi trường,
 bắt buộc vẫn là pytest + frontend hygiene test); va chạm `_conflict` không đè;
 binary không lọt convert; traversal download 400.
@@ -865,8 +874,8 @@ Thứ tự chốt (theo review ngoài, giữ nguyên): ① đồng bộ manifest
 
 **Plugin on/off (Cài đặt):**
 
-- [ ] T12. Tắt `convert` → dialog 🧰 mất nhóm convert ngay (hot-toggle, không restart); gọi thẳng `POST /api/plugins/convert/convert` → 404.
-- [ ] T13. Sau T12, mở Cài đặt → thấy `convert` trong nhóm tắt → bật lại được → dialog 🧰 hiện lại.
+- [ ] T12. Tắt `convert` → trang 🧰 mất nhóm convert ngay (hot-toggle, không restart); gọi thẳng `POST /api/plugins/convert/convert` → 404.
+- [ ] T13. Sau T12, mở Cài đặt → thấy `convert` trong nhóm tắt → bật lại được → trang 🧰 hiện lại.
 - [ ] T14. `PUT /api/plugins/..` → 400 tên không hợp lệ (qua `guard_name`;
   id nhiều đoạn như `../x` không khớp route → 404, cũng an toàn).
 
@@ -893,8 +902,8 @@ Thứ tự chốt (theo review ngoài, giữ nguyên): ① đồng bộ manifest
   - Dòng scope riêng dưới header: chưa chọn file → `Chưa chọn file nào — EPUB build toàn bộ
     results/, convert cần chọn file`; đã chọn → `Đã chọn N file: a, b, c…` (tối đa 5 tên).
   - Frontend chặn convert khi `files` rỗng (toast, không bắn request vô nghĩa).
-- Test tay bổ sung: T15. Mở dialog khi chưa chọn file → thấy cảnh báo + bấm convert bị chặn;
-  T16. Chọn 2 file → scope hiện đúng tên; nút X đóng được dialog.
+- Test tay bổ sung: T15. Mở trang Công cụ khi chưa chọn file → thấy cảnh báo + bấm convert bị chặn;
+  T16. Chọn 2 file → scope hiện đúng tên (dialog cũ đã thay bằng trang, cách test giữ nguyên).
 
 ### P3. Convert thêm tùy chọn xóa file gốc
 

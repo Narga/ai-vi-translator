@@ -30,18 +30,19 @@
 - [x] **Batch dịch:** skip-error checkbox + logic (mặc định TẮT) + progress tổng — ĐÃ CÓ trong code; coverage 3 lớp đã bổ sung (Task E).
 - [x] **Đóng Phase 4:** acceptance `docs/18_*` §10 đạt (trừ checklist browser tay), `pytest` 155 PASS + node 5/5, CHANGELOG `[Unreleased]` cập nhật (không bump version).
 
-## Phase 5 — Plugin công cụ: chuyển đổi định dạng + EPUB (làm tiếp theo)
+## Phase 5 — Plugin công cụ: convert + EPUB + chia/gộp + trang Công cụ (gần xong)
 
-> **Chi tiết thực thi: `docs/20_PHASE_5_TOOLS_CONVERT_EPUB_PLAN.md` (spec chuẩn duy nhất).**
-> Mô hình: plugin thật tối giản (registry tĩnh + bật/tắt global), route generic
-> `/api/plugins/...`, UI render động. CLI `tools/epub_tool.py` bỏ hẳn.
+> **Chi tiết thực thi: `docs/20_PHASE_5_TOOLS_CONVERT_EPUB_PLAN.md` (spec + hồ sơ hoàn thành).**
+> Mô hình: plugin thật tối giản (registry tĩnh + allowlist + bật/tắt global hot-toggle),
+> route generic `/api/plugins/...`, UI render động theo `fields` khai báo trong action meta.
+> CLI `tools/epub_tool.py` bỏ hẳn. 3 plugin ship kèm: convert, epub, splitmerge.
 
 - [x] **Bước 0:** đồng bộ `docs/00` §6 + `docs/05` §5 + backlog này sang mô hình plugin thật.
 - [x] **`core/convert.py`:** 6 hàm thuần 2 chiều txt/md/html (strip tags bằng `html.parser`, escape bằng `saxutils`) + unit round-trip (best-effort, giữ cấu trúc cơ bản).
-- [x] **`plugins/` (convert + epub):** registry tĩnh + allowlist + check enabled trước import; convert đổi ext + va chạm `_conflict` + binary skip; epub build EPUB 2.0 (mimetype STORED đầu tiên, OPF+NCX) ra `assets/*.epub` qua `.tmp` + `os.replace`.
-- [x] **Backend mỏng:** route generic `GET /api/plugins` (`{plugins, disabled, broken}`) + `PUT .../{id}` + `POST .../{id}/{action}` + `GET .../{id}/download` (chặn traversal, `ValueError`→400, lỗi lạ→500).
-- [x] **UI:** 1 dialog "Công cụ" (convert file đã chọn + build/tải EPUB, nút trong `#wActions`) + khối bật/tắt ở Cài đặt (hot-toggle, không restart).
-- [ ] **Đóng Phase 5 khi:** `.epub` mở được trong Calibre (chờ test tay T7–T9), convert 6 chiều đúng, `pytest` xanh (bắt buộc) + `node --check` nếu có Node, CHANGELOG `[Unreleased]` (không bump version).
+- [x] **`plugins/` (convert + epub + splitmerge):** registry tĩnh + allowlist + check enabled trước import (+ nhóm `broken` khi load hỏng); convert đổi ext + va chạm `_conflict` + binary skip + `delete_source` tùy chọn; epub build EPUB 2.0 trung gian (mimetype STORED đầu tiên, OPF+NCX, meta từ DB) ra `assets/*.epub` qua `.tmp` + `os.replace`; split chia theo `max_chars` (ngắt tự nhiên, luôn ≤ max) + merge ghép cơ học (`order` select/A–Z, nối `\n\n`).
+- [x] **Backend mỏng:** route generic `GET /api/plugins` (`{plugins, disabled, broken}`) + `PUT .../{id}` (allowlist, config ghi atomic) + `POST .../{id}/{action}` (payload phải object, `ValueError`→400, lỗi lạ→500) + `GET .../{id}/download` (chặn traversal/control chars, `ValueError`→400).
+- [x] **UI:** trang Công cụ riêng ở sidebar (file list + selection độc lập workspace, form theo `fields`, scope toggle, `toolLog` per-file, kết quả chi tiết) + khối bật/tắt ở Cài đặt (hot-toggle, không restart).
+- [ ] **Đóng Phase 5 khi:** `.epub` mở được trong Sigil/Calibre (chờ test tay T7–T9), convert/split/merge đúng trên file thật (T1–T6, T15–T16), `pytest` xanh (bắt buộc) + `node --check` nếu có Node, CHANGELOG `[Unreleased]` (không bump version).
 
 ## Phase 6 — Polish UI (ĐỀ XUẤT — chi tiết tách riêng: `docs/21_PHASE_6_UI_POLISH_PROPOSAL.md`)
 
