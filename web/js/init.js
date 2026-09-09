@@ -1,9 +1,9 @@
 listProjects().then(listFiles);loadMeta().then(loadProvDetail);loadPluginToggles();
-// toolDlg chỉ đóng qua nút + xác nhận: chặn Esc (backdrop vốn đã không đóng dialog)
-$('toolDlg').addEventListener('cancel', e => { e.preventDefault(); toolDlgClose(); });
-$('wProj').onchange=()=>{_wsSrc=null;_wsRes=null;_sel.clear();
+// vào tab Công cụ thì nạp lại file + panel (selection trang này độc lập workspace)
+document.querySelector('#side [data-v="tools"]').addEventListener('click', () => { loadToolFiles(); loadToolPanel(); });
+$('wProj').onchange=()=>{_wsSrc=null;_wsRes=null;_sel.clear();_toolSel.clear();
 Object.assign(_flt,{sortBy:'name',sortOrder:'asc',keyword:''});
-const kw=$('fltKw');if(kw)kw.value='';listFiles();};
+const kw=$('fltKw');if(kw)kw.value='';listFiles();loadToolFiles();};
 $('wProv').onchange=fillModels;
 try{if(localStorage.getItem('ct_wrap')==='0'){$('tSrc').classList.add('nowrap');$('tOut').classList.add('nowrap');}}catch(e){}
 $('wPrompt').onchange=updExtraEst;

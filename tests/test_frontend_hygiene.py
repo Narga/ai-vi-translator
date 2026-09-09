@@ -149,23 +149,24 @@ def test_workspace_toolbar_regroup():
 def test_tools_wiring_and_safety():
     import re as _re
     html = INDEX_HTML.read_text(encoding="utf-8")
-    assert 'id="wToolBtn"' in html and "openToolDlg()" in html
-    assert 'id="toolDlg"' in html and 'aria-labelledby="toolDlgT"' in html
-    assert 'aria-label="Đóng công cụ"' in html
-    for i in ("toolBody", "toolScope", "toolFiles", "toolResult", "toolLog", "plugList"):
-        assert f'id="{i}"' in html, f"thiếu #{i} trong HTML (§17.F2: form render theo fields)"
+    assert '<button data-v="tools">' in html and 'id="v-tools"' in html  # tab sidebar
+    assert 'id="wToolBtn"' in html and 'onclick="goTools()"' in html  # nút 🧰 vào trang
+    for i in ("toolCols", "toolFilesWrap", "toolFileList", "toolTabSrc", "toolTabRes",
+              "toolSelAll", "toolSelCount", "toolTaskPanel",
+              "toolBody", "toolScope", "toolFiles", "toolResult", "toolLog", "plugList"):
+        assert f'id="{i}"' in html, f"thiếu #{i} trong HTML"
+    assert 'id="toolDlg"' not in html  # dialog đã gỡ, chuyển sang trang riêng
     assert "js/tools.js" in html
-    assert ">✕</button>" in html  # nút X góc dialog (§14.P2)
     s = _src("tools.js")
+    assert "goTools" in s and "loadToolFiles" in s and "toolTab" in s
+    assert "openToolDlg" not in s and "showModal" not in s and "toolDlgClose" not in s
     assert "renderToolField" in s and "toolLog" in s  # fields generic + log (§17.F2/F5)
     assert "per_file" in s  # gọi 1 POST/file cho action nhiều-file (§17.F5)
     assert "_gop" in s  # prefill tên file ghép (§17.F4.5)
-    assert "toolDlgClose" in s  # đóng dialog chỉ qua nút + xác nhận
     css = open(REPO / "web" / "css" / "app.css").read()
-    assert "#toolDlg{width:min(1060px,94vw)" in css  # dialog gần full màn
+    assert "#toolCols{display:grid" in css  # 2 cột: file + tác vụ
     assert "#toolBody{display:grid" in css  # khối plugin theo cột
-    assert html.count('onclick="toolDlgClose()"') >= 2  # nút X + nút Đóng footer
-    assert "addEventListener('cancel'" in open(JS_DIR / "init.js").read()  # chặn Esc
+    assert "loadToolFiles()" in open(JS_DIR / "init.js").read()  # refresh khi đổi tab/project
     app = _src("app.js")
     assert "tự tải lại sau ~4 giây" in app and "alert('Server" not in app  # restart 1 confirm
     assert "renderScope" in s and "(gộp lại)" in s  # scope toggle (§17.F1)

@@ -11,6 +11,7 @@
 <button id="tog">☰ <span class="lbl">Thu gọn</span></button>
 <button data-v="projects" class="on">📁 <span class="lbl">Dự Án</span></button>
 <button data-v="workspace">✍️ <span class="lbl">Biên Dịch</span></button>
+<button data-v="tools">🧰 <span class="lbl">Công Cụ</span></button>
 <button data-v="prompts">📜 <span class="lbl">Prompt</span></button>
 <button data-v="settings">⚙️ <span class="lbl">Cấu Hình</span></button>
 <button data-v="docs">📚 <span class="lbl">Tài Liệu</span></button>
@@ -62,7 +63,7 @@
 <span class="lbl-ic" title="Prompt"><svg viewBox="0 0 16 16" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 3h12v8H7l-3 3v-3H2z"/></svg></span> <select id="wPrompt"></select>
 <span style="position:relative"><button class="btn" id="wExtraBtn" onclick="extraToggle(event)" title="Chọn prompt bổ sung (một hoặc nhiều)">+prompts</button>
 <div id="wExtraPanel" style="display:none"><span id="wExtra"></span></div></span>
-<span id="wActions"><button class="btn" id="wToolBtn" onclick="openToolDlg()" title="Công cụ plugin: chuyển đổi định dạng, đóng sách EPUB">🧰 Công cụ</button><button class="btn pri" id="wSendBtn" onclick="sendOpen()" title="Gửi file đã chọn cho AI: chọn Gộp-chia-chunk hoặc Tuần tự trong hộp thoại">Gửi AI →</button>
+<span id="wActions"><button class="btn" id="wToolBtn" onclick="goTools()" title="Mở trang Công cụ plugin: chuyển đổi, chia/gộp file, đóng EPUB">🧰 Công cụ</button><button class="btn pri" id="wSendBtn" onclick="sendOpen()" title="Gửi file đã chọn cho AI: chọn Gộp-chia-chunk hoặc Tuần tự trong hộp thoại">Gửi AI →</button>
 <button class="icon-btn" onclick="cancelTl()" title="Hủy phiên đang dịch: cắt cả request đang bay, không ghi file, nháp giữ trên editor để copy"><svg viewBox="0 0 16 16" width="16" height="16"><rect x="5" y="5" width="6" height="6" fill="currentColor" stroke="none"/></svg></button>
 <button class="icon-btn" onclick="retryTl()" title="Dịch lại: dịch lại toàn bộ file đang mở từ chunk đầu (không resume), kết quả mới hiện trên editor, bấm Lưu để ghi đè"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M13 8a5 5 0 11-1.6-3.6M13 1v4h-4"/></svg></button>
 <button class="icon-btn" onclick="clearTl()" title="Xóa trắng & dịch lại từ đầu như Dịch lại"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 8a5 5 0 101.6-3.6M3 1v4h4"/></svg></button></span>
@@ -75,15 +76,6 @@
 <label title="Bật: file lỗi được ghi nhận và bỏ qua, tiếp tục file sau"><input type="checkbox" id="sendSkipErr"> Bỏ qua file lỗi (chỉ chế độ tuần tự)</label>
 <div class="row"><button class="btn" onclick="sendDlg.close()">Hủy bỏ</button>
 <button class="btn pri" onclick="sendGo()">Gửi →</button></div>
-</dialog>
-<dialog id="toolDlg" aria-labelledby="toolDlgT">
-<div class="row"><h3 id="toolDlgT" style="margin:0">🧰 Công cụ plugin</h3><button class="icon-btn" onclick="toolDlgClose()" aria-label="Đóng công cụ" title="Đóng" style="margin-left:auto">✕</button></div>
-<p id="toolScope"></p>
-<p id="toolFiles" class="f7"></p>
-<div id="toolBody"></div>
-<p id="toolResult"></p>
-<div id="toolLog" aria-label="Tiến trình công cụ"></div>
-<div class="row"><button class="btn" onclick="toolDlgClose()" aria-label="Đóng công cụ">Đóng</button></div>
 </dialog>
 <p id="wMsg"></p>
 <p id="wProg" style="color:var(--text-muted)"></p>
@@ -163,6 +155,25 @@
 <div class="row"><button class="btn" onclick="rnDlg.close()">Hủy bỏ</button>
 <button class="btn pri" id="rnGo" onclick="rnExec()">Đổi tên</button></div>
 </dialog>
+</section>
+<section id="v-tools" class="view">
+<h2>🧰 Công cụ plugin</h2>
+<div id="toolCols">
+<div id="toolFilesWrap" class="card">
+<div class="hrow"><h4>Tập tin</h4><span id="toolSelCount" class="f7"></span></div>
+<div class="row"><button class="btn" id="toolTabSrc" onclick="toolTab('sources')">Nguồn</button>
+<button class="btn" id="toolTabRes" onclick="toolTab('results')">Kết quả</button></div>
+<div class="row"><label><input type="checkbox" id="toolSelAll" onchange="toolSelAll()"> Chọn hết</label></div>
+<div id="toolFileList"></div>
+</div>
+<div id="toolTaskPanel">
+<div class="card"><h4>Phạm vi</h4><p id="toolScope"></p><p id="toolFiles" class="f7"></p>
+<p class="f7">Convert/Chia cần chọn file · EPUB không chọn = cả results/ · side phải khớp tab đã chọn.</p></div>
+<div id="toolBody"></div>
+<div class="card"><h4>Kết quả</h4><p id="toolResult"></p></div>
+<div class="card"><h4>Tiến trình</h4><div id="toolLog" aria-label="Tiến trình công cụ"></div></div>
+</div>
+</div>
 </section>
 <section id="v-prompts" class="view">
 <h2>Prompt</h2>

@@ -1,11 +1,15 @@
-// --- Dialog Công cụ: render động từ /api/plugins (chỉ plugin đang bật) ---
+// --- Trang Công cụ: danh sách file riêng + panel tác vụ render theo plugin bật ---
 let _toolPlugins = [];
-async function openToolDlg() {
+function goTools() {
+    document.querySelector('#side [data-v="tools"]').click();
+    loadToolFiles();
+    loadToolPanel();
+}
+async function loadToolPanel() {
     _toolPlugins = (await fetch('/api/plugins').then(J)).plugins || [];
     const box = $('toolBody');
+    if (!box) return;
     box.innerHTML = '';
-    if ($('toolLog')) $('toolLog').innerHTML = '';
-    if ($('toolResult')) $('toolResult').innerHTML = '';
     if (!_toolPlugins.length) {
         const p = document.createElement('p');
         p.textContent = 'Chưa có plugin nào đang bật (xem Cài đặt → Plugin).';
@@ -17,6 +21,10 @@ async function openToolDlg() {
         const h = document.createElement('h4');
         h.textContent = p.name;
         sec.appendChild(h);
+        const guide = document.createElement('p');
+        guide.className = 'f7';
+        guide.textContent = p.description || '';
+        sec.appendChild(guide);
         Object.entries(p.actions || {}).forEach(([act, a]) => {
             (a.fields || []).forEach(f => sec.appendChild(renderToolField(p.id, act, f)));
             const b = document.createElement('button');
@@ -28,8 +36,6 @@ async function openToolDlg() {
         });
         box.appendChild(sec);
     });
-    _toolSel = _sel ? [..._sel] : [];
-    _toolExpanded = false;
     // Prefill các field title/author từ info project (endpoint .../info đã có),
     // max_chars mặc định = Chunk Size cấu hình
     try {
@@ -40,14 +46,14 @@ async function openToolDlg() {
     const mx = ($('sMax') && $('sMax').value) || 16000;
     document.querySelectorAll('#toolBody [data-key="max_chars"]').forEach(el => { if (!el.value) el.value = mx; });
     // Prefill tên file ghép: {stem_file_đầu}_gop{ext} (sửa được, §17.F4.5)
+    const sel0 = [..._toolSel][0];
     document.querySelectorAll('#toolBody [data-act="merge"][data-key="name"]').forEach(el => {
-        if (!el.value && _toolSel.length) {
-            const f0 = _toolSel[0], dot = f0.lastIndexOf('.');
-            el.value = (dot > 0 ? f0.slice(0, dot) : f0) + '_gop' + (dot > 0 ? f0.slice(dot) : '.txt');
+        if (!el.value && sel0) {
+            const dot = sel0.lastIndexOf('.');
+            el.value = (dot > 0 ? sel0.slice(0, dot) : sel0) + '_gop' + (dot > 0 ? sel0.slice(dot) : '.txt');
         }
     });
     renderScope();
-    toolDlg.showModal();
 }
 // Field theo khai báo meta (§17.F2): text | number (text+inputmode, không spinner) | checkbox | select
 function renderToolField(pid, act, f) {
@@ -95,24 +101,77 @@ function toolLog(msg, isErr) {
     while (t.children.length > 200) t.removeChild(t.firstChild);
     t.scrollTop = t.scrollHeight;
 }
-// Đóng dialog: CHỈ qua nút + hỏi xác nhận (chặn cả phím Esc ở init.js)
-function toolDlgClose() {
-    if (confirm('Đóng dialog Công cụ? Tác vụ đang chạy dở sẽ không hiện kết quả tiếp.'))
-        toolDlg.close();
+// --- Danh sách file riêng của trang Công cụ (selection sống, độc lập workspace) ---
+let _toolTab = 'sources';
+let _toolLists = { sources: [], results: [] };
+const _toolSel = new Set();
+function toolTab(t) { _toolTab = t; _toolSel.clear(); loadToolFiles(); }
+async function loadToolFiles() {
+    const s = $('wProj') && $('wProj').value;
+    if (!s || !$('toolFileList')) return;
+    const d = await fetch(`/api/projects/${encodeURIComponent(s)}/files`).then(J);
+    _toolLists = { sources: d.sources || [], results: d.results || [] };
+    $('toolTabSrc').className = 'btn' + (_toolTab === 'sources' ? ' pri' : '');
+    $('toolTabRes').className = 'btn' + (_toolTab === 'results' ? ' pri' : '');
+    const box = $('toolFileList');
+    box.innerHTML = '';
+    const names = (_toolTab === 'sources' ? d.sources : d.results) || [];
+    if (!names.length) {
+        const p = document.createElement('p');
+        p.textContent = 'Trống.';
+        box.appendChild(p);
+    }
+    names.forEach(f => {
+        const row = document.createElement('div');
+        row.className = 'pfile';
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.checked = _toolSel.has(f);
+        cb.onchange = () => toolTog(f, cb.checked);
+        const nm = document.createElement('span');
+        nm.className = 'fname';
+        nm.textContent = f;
+        nm.title = f;
+        row.appendChild(cb);
+        row.appendChild(nm);
+        box.appendChild(row);
+    });
+    toolUpdCount();
+    renderScope();
+}
+function toolTog(f, on) { if (on) _toolSel.add(f); else _toolSel.delete(f); toolUpdCount(); renderScope(); }
+function toolSelAll() {
+    const boxes = [...document.querySelectorAll('#toolFileList input[type=checkbox]')];
+    const allOn = boxes.length > 0 && boxes.every(x => x.checked);
+    boxes.forEach(x => { const f = x.nextSibling.textContent; if (allOn) _toolSel.delete(f); else _toolSel.add(f); x.checked = !allOn; });
+    toolUpdCount();
+    renderScope();
+}
+function toolUpdCount() {
+    const el = $('toolSelCount');
+    if (el) el.textContent = _toolSel.size ? `${_toolSel.size} đã chọn` : '';
+    const all = $('toolSelAll');
+    if (all) {
+        const boxes = [...document.querySelectorAll('#toolFileList input[type=checkbox]')];
+        const vis = boxes.filter(x => x.checked);
+        all.checked = boxes.length > 0 && vis.length === boxes.length;
+        all.indeterminate = vis.length > 0 && vis.length < boxes.length;
+    }
 }
 // Scope thu gọn/mở rộng (§17.F1): (+N nữa) là link toggle, render bằng textContent
-let _toolSel = [], _toolExpanded = false;
+let _toolExpanded = false;
 function renderScope() {
-    const n = _toolSel.length;
+    const arr = [..._toolSel];
+    const n = arr.length;
     if ($('toolScope')) $('toolScope').textContent = n ? `Đã chọn ${n} file` : 'Chưa chọn file nào';
     const box = $('toolFiles');
     if (!box) return;
     box.innerHTML = '';
     if (!n) {
-        box.textContent = 'EPUB build toàn bộ results/; convert cần chọn file trước.';
+        box.textContent = 'EPUB build toàn bộ results/; convert/chia cần chọn file trước.';
         return;
     }
-    const show = _toolExpanded ? _toolSel : _toolSel.slice(0, 5);
+    const show = _toolExpanded ? arr : arr.slice(0, 5);
     box.textContent = show.join(', ');
     if (n > 5) {
         const b = document.createElement('button');
@@ -126,7 +185,7 @@ function renderScope() {
 async function runToolAction(pid, act) {
     const meta = ((_toolPlugins.find(p => p.id === pid) || {}).actions || {})[act] || {};
     const fixed = { project: $('wProj').value, ...toolFieldValues(pid, act) };
-    const files = _toolSel.slice();
+    const files = [..._toolSel];
     if (pid === 'convert' && !files.length) {
         toast('Chọn file trước khi chuyển đổi.', true);
         return; // không bắn request vô nghĩa (§14.P2)
@@ -182,6 +241,7 @@ async function runToolAction(pid, act) {
         toast(`Xong: ${acc.converted.length} chuyển, ${acc.split.length} chia.`);
     }
     listFiles();
+    loadToolFiles();
 }
 // --- Khối bật/tắt ở Cài đặt: render cả plugin bật lẫn tắt (contract §12.4) ---
 async function loadPluginToggles() {
