@@ -1040,3 +1040,35 @@ G4 (merge), mỗi commit kèm test như cũ.
   (copy hoặc refactor `listFiles`), panel tác vụ thay vị trí 2 editor; ước tính +~300 dòng
   + rủi ro 2 selection model lệch nhau. Chỉ làm khi ≥4 plugin hoặc có tác vụ dài.
 
+## 18. TRANG CÔNG CỤ RIÊNG (user chốt làm ngay 08/09/2026, ĐÃ TRIỂN KHAI `fe8c830`)
+
+> User đổi ý so với F5 (giữ dialog): cần chọn file ↔ tùy chọn cạnh nhau + chỗ cho guide/log.
+> `toolDlg` đã gỡ hoàn toàn (HTML/JS/test); không còn dialog, không còn đóng/xác nhận/Esc.
+
+### Layout (`#v-tools`, sidebar 🧰 Công Cụ sau Biên Dịch)
+
+- `#toolCols` grid 2 cột (300px file + 1fr tác vụ), gộp 1 cột dưới 820px.
+- Trái: card Tập tin — tab Nguồn/Kết quả (`toolTabSrc/Res`), Chọn hết indeterminate
+  (`toolSelAll`), list checkbox (`toolFileList`, tái dùng class `.pfile`).
+- Phải: card Phạm vi (`toolScope` + `toolFiles` toggle + 1 dòng guide) → `#toolBody`
+  (section `.card` mỗi plugin: tên + description làm guide + fields + nút) →
+  card Kết quả (`toolResult`) → card Tiến trình (`toolLog`).
+- Vào trang: nút 🧰 ở `#wActions` (`goTools()`) hoặc sidebar; cả hai nạp lại file + panel.
+  Đổi project/tab workspace: clear selection + nạp lại (hook trong `init.js`).
+
+### File list + selection độc lập workspace
+
+- `_toolSel` (Set riêng), `_toolTab`, `_toolLists` trong `tools.js`; KHÔNG dùng chung
+  `_sel`/`_lists` của workspace để tránh regress 2 chiều (đúng rủi ro F5 đã nêu —
+  chấp nhận duplicate ~40 dòng render thay vì refactor `listFiles`).
+- `runToolAction` đọc `_toolSel`; xong việc refresh cả 2 list (`listFiles()` + `loadToolFiles()`).
+
+### Các thay đổi trước đây chưa vào kế hoạch (backfill tham chiếu)
+
+- Dialog fullscreen + grid + đóng-xác nhận-chặn-Esc (`5b7e867`): đã BÃI BỎ cùng `toolDlg`,
+  thay bằng trang (không cần đóng/xác nhận nữa).
+- Restart 1 confirm + toast "tự tải lại sau ~4 giây" (`5b7e867`, `web/js/app.js`):
+  ngoài phạm vi plugin nhưng user yêu cầu cùng đợt — giữ, không revert.
+- `broken` tách khỏi `disabled` + PUT/POST từ chối JSON phi-object (§16): đã vào code/test/docs.
+- EPUB "bản trung gian biên tập tiếp trong Sigil" (§16.2): giữ nguyên scope.
+
