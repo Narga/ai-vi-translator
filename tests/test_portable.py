@@ -1,8 +1,10 @@
 """Test Task 0: require_project_dir — luồng đọc không tạo project ma."""
 
+import io
 import json
 import threading
 import urllib.request
+import zipfile
 from http.server import ThreadingHTTPServer
 
 import pytest
@@ -390,3 +392,24 @@ def test_archive_repo_crud_and_restore_is_import(app, tmp_path):
     assert call(app, "DELETE", "/api/archives?filename=Sach.zip")[0] == 200
     assert json.loads(call(app, "GET", "/api/archives")[2])["archives"] == []
     assert call(app, "DELETE", "/api/archives?filename=Sach.zip")[0] == 404
+
+
+def test_download_unicode_filename_intact(app, tmp_path):
+    """Hồi quy Corrupted Content: slug tiếng Việt trong header latin-1 làm cụt response."""
+    import urllib.parse
+    import zipfile
+    slug = "Truyện_Kiều"
+    assert call(app, "POST", "/api/projects", {"slug": slug})[0] == 200
+    eslug = urllib.parse.quote(slug, safe="")
+    req = urllib.request.Request(
+        f"{app}/api/projects/{eslug}/upload?side=sources&filename=c1.md",
+        data="x".encode(), method="POST")
+    with urllib.request.urlopen(req):
+        pass
+    s, h, zb = call(app, "GET", f"/api/projects/{eslug}/export")
+    assert s == 200  # trước fix: UnicodeEncodeError cụt response giữa chừng
+    disp = h.get("Content-Disposition", "")
+    assert 'filename="Truyen_Kieu.zip"' in disp  # ASCII fallback đề dấu
+    assert "filename*=UTF-8''Truy%E1%BB%87n_Ki%E1%BB%81u.zip" in disp
+    assert [x for x in zipfile.ZipFile(io.BytesIO(zb)).namelist()
+            if x == "sources/c1.md"]

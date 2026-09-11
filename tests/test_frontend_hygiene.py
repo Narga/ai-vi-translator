@@ -192,6 +192,7 @@ def test_portable_buttons_wiring():
     assert "openArch" in html and "archRestore(" in s and "archDel(" in s
     css = open(REPO / "web" / "css" / "app.css").read()
     assert "#archTable" in css
+    assert "#archDlg{width:75vw" in css  # kho 75% màn hình, căn giữa
 
 
 def test_diff_wiring_and_safety():

@@ -15,6 +15,7 @@ import re
 import shutil
 import sys
 import threading
+import unicodedata
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -365,14 +366,21 @@ class Handler(BaseHTTPRequestHandler):
     def _send_file(self, path: Path, filename: str):
         ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
         ctype = "application/epub+zip" if ext == "epub" else "application/zip"
-        # guard_name cho phép " và control chars → loại trước khi vào header
+        # Header HTTP chỉ latin-1: filename Unicode (slug tiếng Việt) làm crash
+        # giữa response → Firefox "Corrupted Content". Dùng RFC 6266:
+        # filename ASCII (NFKD đề dấu) + filename* UTF-8 percent-encoded.
         safe = "".join(c for c in filename if ord(c) >= 0x20 and c != "\x7f")
-        safe = safe.replace('"', "%22")
+        ascii_name = unicodedata.normalize("NFKD", safe).encode("ascii", "ignore") \
+            .decode("ascii").replace('"', "")
+        if not ascii_name.strip("._"):
+            ascii_name = "download" + ("." + ext if ext else "")
+        quoted = urllib.parse.quote(safe, safe="")
         raw = Path(path).read_bytes()
         self.send_response(200)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(raw)))
-        self.send_header("Content-Disposition", f'attachment; filename="{safe}"')
+        self.send_header("Content-Disposition",
+                         f"attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{quoted}")
         self.end_headers()
         self.wfile.write(raw)
 
