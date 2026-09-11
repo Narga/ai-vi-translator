@@ -52,3 +52,27 @@ def test_read_routes_do_not_create_ghost(app, tmp_path):
                          ("GET", "/api/projects/Ma/info")]:
         assert call(app, method, path)[0] in (400, 404)
     assert not (tmp_path / "workspace" / "projects" / "Ma").exists()
+
+
+def test_manifest_write_read_roundtrip(tmp_path):
+    from core.file_handler import SafeFileHandler
+    fh = SafeFileHandler(tmp_path / "ws")
+    pdir = fh.get_project_dir("sach")
+    fh.write_project_manifest("sach", title="Truyện", author="TG", description="Mô tả")
+    import json
+    d = json.loads((pdir / "project.json").read_text(encoding="utf-8"))
+    assert d["format_version"] == 1 and d["slug"] == "sach"
+    assert d["title"] == "Truyện" and "created_at" in d and "updated_at" in d
+    full = fh.read_project_manifest(pdir)
+    assert full["author"] == "TG" and full["slug"] == "sach"
+    assert fh.project_meta(pdir) == {"title": "Truyện", "author": "TG", "description": "Mô tả"}
+
+
+def test_manifest_invalid_falls_back(tmp_path):
+    from core.file_handler import SafeFileHandler
+    fh = SafeFileHandler(tmp_path / "ws")
+    pdir = fh.get_project_dir("sach")
+    (pdir / "project.json").write_text("{{{", encoding="utf-8")
+    assert fh.read_project_manifest(pdir) == {}
+    (pdir / "project.json").write_text('{"format_version": 99, "title": 123}', encoding="utf-8")
+    assert fh.read_project_manifest(pdir) == {}

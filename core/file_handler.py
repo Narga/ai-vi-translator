@@ -1,5 +1,7 @@
 """Đọc/ghi file an toàn: sanitize tên + relative_to() chống path traversal."""
 
+import datetime
+import json
 import shutil
 import zipfile
 from pathlib import Path
@@ -7,6 +9,9 @@ from pathlib import Path
 from core.fileops import atomic_write_text, guard_name  # helper dùng chung (R2#archi)
 
 _TESTZIP_LIMIT = 100 * 1024 * 1024  # 100MB: dưới thì testzip, trên chỉ check size
+
+MANIFEST_NAME = "project.json"
+MANIFEST_VERSION = 1
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_WORKSPACE = PROJECT_ROOT / "workspace"
@@ -44,6 +49,41 @@ class SafeFileHandler:
         if not pdir.is_dir():
             raise FileNotFoundError(f"Không tìm thấy dự án: {slug}")
         return pdir
+
+    def write_project_manifest(self, slug, title="", author="", description=""):
+        """Ghi manifest atomic. Giữ created_at lần đầu, luôn refresh updated_at.
+        KHÔNG mkdir — caller create đã tạo khung và dọn ma khi lỗi."""
+        clean = self._sanitize_name(slug)
+        pdir = self._validate_path(self.base_dir / "projects" / clean)
+        prev = self.read_project_manifest(pdir)
+        now = datetime.datetime.now().isoformat(timespec="seconds")
+        data = {"format_version": MANIFEST_VERSION, "slug": clean,
+                "title": title or "", "author": author or "",
+                "description": description or "",
+                "created_at": prev.get("created_at") or now, "updated_at": now}
+        atomic_write_text(pdir / MANIFEST_NAME, json.dumps(data, ensure_ascii=False, indent=2))
+
+    def read_project_manifest(self, pdir):
+        """Trả FULL manifest đã validate (giữ slug + timestamps — không làm mất).
+        Khoan dung: sai JSON → {}; version lạ → {}; field sai kiểu → default
+        (str → "", timestamps chỉ check str, không parse format)."""
+        try:
+            d = json.loads((Path(pdir) / MANIFEST_NAME).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
+        if not isinstance(d, dict) or d.get("format_version") != MANIFEST_VERSION:
+            return {}
+        s = lambda v: v[:500] if isinstance(v, str) else ""
+        t = lambda v: v if isinstance(v, str) else ""
+        return {"slug": s(d.get("slug")), "title": s(d.get("title")),
+                "author": s(d.get("author")), "description": s(d.get("description")),
+                "created_at": t(d.get("created_at")), "updated_at": t(d.get("updated_at"))}
+
+    def project_meta(self, pdir):
+        """3 field cho UI/listing (title/author/description)."""
+        m = self.read_project_manifest(pdir)
+        return {"title": m.get("title", ""), "author": m.get("author", ""),
+                "description": m.get("description", "")}
 
     def get_side_dir(self, slug: str, side: str) -> Path:
         """Thư mục sources|results của project (validate cả slug lẫn side)."""

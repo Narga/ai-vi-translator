@@ -12,6 +12,7 @@ import json
 import logging
 import os
 import re
+import shutil
 import sys
 import threading
 import urllib.parse
@@ -82,6 +83,19 @@ def _upsert_file(project: str, filename: str, chars: int, chunks: int, status: s
         " status=excluded.status, updated_at=excluded.updated_at",
         (project, filename, size, chars, chunks, status, now),
     )
+    con.commit()
+    con.close()
+
+
+def _save_project_meta(slug, title, author, description):
+    """Một nơi ghi metadata: manifest TRƯỚC (SSOT), DB SAU (index).
+    Manifest lỗi → raise OSError, caller map 500, KHÔNG commit DB."""
+    SafeFileHandler().write_project_manifest(slug, title, author, description)
+    con = get_db()
+    now = datetime.datetime.now().isoformat(timespec="seconds")
+    con.execute("INSERT OR IGNORE INTO projects(slug, created_at) VALUES (?,?)", (slug, now))
+    con.execute("UPDATE projects SET title=?, author=?, description=? WHERE slug=?",
+                (title, author, description, slug))
     con.commit()
     con.close()
 
@@ -614,16 +628,16 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 if not slug:
                     slug = unique_slug(fh.base_dir / "projects", slugify(title))
-                fh.get_project_dir(slug)
+                created = not (fh.base_dir / "projects" / slug).exists()
+                pdir = fh.get_project_dir(slug)
             except ValueError as e:
                 return self._err(str(e))
-            con = get_db()
-            now = datetime.datetime.now().isoformat(timespec="seconds")
-            con.execute("INSERT OR IGNORE INTO projects(slug, created_at) VALUES (?,?)", (slug, now))
-            con.execute("UPDATE projects SET title=?, author=?, description=? WHERE slug=?",
-                        (title, author, description, slug))
-            con.commit()
-            con.close()
+            try:
+                _save_project_meta(slug, title, author, description)
+            except OSError as e:
+                if created:  # chỉ dọn dir do chính request này tạo
+                    shutil.rmtree(pdir, ignore_errors=True)
+                return self._err(f"Không ghi được manifest: {e}", 500)
             return self._json({"slug": slug})
 
         if u.path.startswith("/api/projects/") and u.path.endswith("/upload"):
@@ -972,14 +986,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self._err(str(e), 404)
             except ValueError as e:
                 return self._err(str(e))
-            con = get_db()
-            now = datetime.datetime.now().isoformat(timespec="seconds")
-            con.execute("INSERT OR IGNORE INTO projects(slug, created_at) VALUES (?,?)", (slug, now))
-            con.execute("UPDATE projects SET title=?, author=?, description=? WHERE slug=?",
-                        ((data.get("title") or "").strip(), (data.get("author") or "").strip(),
-                         (data.get("description") or "").strip(), slug))
-            con.commit()
-            con.close()
+            try:
+                _save_project_meta(slug, (data.get("title") or "").strip(),
+                                   (data.get("author") or "").strip(),
+                                   (data.get("description") or "").strip())
+            except OSError as e:
+                return self._err(f"Không ghi được manifest: {e}", 500)
             return self._json({"ok": True})
 
         if u.path == "/api/settings":
