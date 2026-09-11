@@ -375,21 +375,44 @@ class SafeFileHandler:
             raise FileNotFoundError(f"Không tìm thấy dự án: {slug}")
         shutil.rmtree(d)
 
-    def archive_project(self, slug: str, archive_dir: Path | None = None) -> Path:
-        """Nén project thành zip trong archive/ rồi xóa thư mục gốc."""
+    def archive_project(self, slug: str, archive_dir: Path | None = None) -> dict:
+        """Nén project thành zip (tên auto-unique) trong archive/, verify rồi xóa gốc.
+        Trả {"archive_file", "size"}. Trùng tên → timestamp, trùng giây → _2…"""
+        import tempfile
         clean = self._sanitize_name(slug)
-        d = self._validate_path(self.base_dir / "projects" / clean)
-        if not d.is_dir():
-            raise FileNotFoundError(f"Không tìm thấy dự án: {slug}")
-        out_dir = Path(archive_dir) if archive_dir else self.base_dir / "archive"
+        pdir = self.require_project_dir(slug)  # không tạo ma; thiếu → FileNotFoundError
+        out_dir = (Path(archive_dir) if archive_dir else self.base_dir / "archive").resolve()
+        try:
+            out_dir.relative_to(self.base_dir)
+        except ValueError:
+            raise ValueError(f"archive_dir ngoài workspace: {archive_dir!r}")
         out_dir.mkdir(parents=True, exist_ok=True)
-        zip_path = Path(shutil.make_archive(str(out_dir / clean), "zip",
-                                            root_dir=str(d.parent), base_dir=clean))
-        if not zip_path.is_file() or zip_path.stat().st_size == 0:
-            raise OSError(f"Archive lỗi/không tạo được: {zip_path}")
-        if zip_path.stat().st_size <= _TESTZIP_LIMIT:
-            bad = zipfile.ZipFile(zip_path).testzip()
-            if bad is not None:
-                raise OSError(f"Archive hỏng tại entry: {bad}")
-        shutil.rmtree(d)
-        return zip_path
+        final = out_dir / f"{clean}.zip"
+        if final.exists():
+            stamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+            final = out_dir / f"{clean}_{stamp}.zip"
+            i = 2
+            while final.exists():
+                final = out_dir / f"{clean}_{stamp}_{i}.zip"
+                i += 1
+        fd, tmp = tempfile.mkstemp(dir=str(out_dir), prefix=".arch_", suffix=".zip")
+        os.close(fd)
+        tmp_path, moved = Path(tmp), False
+        try:
+            self.build_project_zip(clean, tmp_path)
+            if not tmp_path.is_file() or tmp_path.stat().st_size == 0:
+                raise OSError(f"Archive lỗi/không tạo được: {tmp_path}")
+            if tmp_path.stat().st_size <= _TESTZIP_LIMIT:
+                bad = zipfile.ZipFile(tmp_path).testzip()
+                if bad is not None:
+                    raise OSError(f"Archive hỏng tại entry: {bad}")
+            os.replace(tmp_path, final)  # atomic cùng ổ đĩa
+            moved = True
+            shutil.rmtree(pdir)  # CHỈ xóa sau khi zip verified + đã vào chỗ
+        finally:
+            if not moved and tmp_path.exists():
+                try:
+                    os.unlink(tmp_path)
+                except OSError:
+                    pass
+        return {"archive_file": final.name, "size": final.stat().st_size}

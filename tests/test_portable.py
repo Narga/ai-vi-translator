@@ -222,6 +222,25 @@ def test_import_missing_db_rebuilds_index(app, tmp_path):
     assert [p for p in projs if p["slug"] == "Sach"][0]["title"] == "T"
 
 
+def test_archive_auto_unique_and_cleans_rows(app, tmp_path):
+    import sqlite3
+    assert call(app, "POST", "/api/projects", {"slug": "Sach", "title": "T"})[0] == 200
+    _upload_raw(app, "Sach", "sources", "c1.md", "x")
+    s, _, b = call(app, "POST", "/api/projects/Sach/archive", {})
+    d = json.loads(b)
+    assert s == 200 and d["archive_file"] == "Sach.zip" and d["path"] == "archive/Sach.zip"
+    assert not (tmp_path / "workspace" / "projects" / "Sach").exists()
+    con = sqlite3.connect(tmp_path / "app.db")
+    assert con.execute("SELECT slug FROM projects WHERE slug='Sach'").fetchall() == []
+    con.close()
+    assert call(app, "POST", "/api/projects", {"slug": "Sach"})[0] == 200
+    _upload_raw(app, "Sach", "sources", "c2.md", "y")
+    s, _, b = call(app, "POST", "/api/projects/Sach/archive", {})
+    d2 = json.loads(b)
+    assert s == 200 and d2["archive_file"] != "Sach.zip"  # auto-unique, không đè
+    assert (tmp_path / "workspace" / "archive" / "Sach.zip").is_file()
+
+
 def test_import_conflict_cancel_409_then_replace(app, tmp_path):
     assert call(app, "POST", "/api/projects", {"slug": "Sach"})[0] == 200
     _upload_raw(app, "Sach", "sources", "cu.md", "cũ")

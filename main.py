@@ -857,9 +857,25 @@ class Handler(BaseHTTPRequestHandler):
             if _job_blocks(slug):
                 return self._err("Dự án đang có phiên dịch chạy, chờ xong rồi lưu trữ.", 409)
             try:
-                SafeFileHandler().archive_project(slug)
-                _delete_project_rows(slug)
-                return self._json({"path": f"archive/{slug}.zip"})
+                with _archive_lock:
+                    fh2 = SafeFileHandler()
+                    try:
+                        pdir = fh2.require_project_dir(slug)
+                    except FileNotFoundError as e:
+                        return self._err(str(e), 404)
+                    if not (pdir / "project.json").is_file():  # legacy: top-up từ DB, không ghi đè
+                        con = get_db()
+                        row = con.execute(
+                            "SELECT title, author, description FROM projects WHERE slug=?",
+                            (slug,)).fetchone()
+                        con.close()
+                        if row:
+                            fh2.write_project_manifest(slug, row[0] or "",
+                                                       row[1] or "", row[2] or "")
+                    r = fh2.archive_project(slug)
+                    _delete_project_rows(slug)
+                    return self._json({"success": True, "archive_file": r["archive_file"],
+                                       "size": r["size"], "path": f"archive/{r['archive_file']}"})
             except FileNotFoundError as e:
                 return self._err(str(e), 404)
             except ValueError as e:
