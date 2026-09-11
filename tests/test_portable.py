@@ -144,3 +144,115 @@ def test_reindex_endpoint_rebuilds_rows(app, tmp_path):
     rows = sqlite3.connect(db).execute(
         "SELECT status FROM files WHERE project_slug='Sach'").fetchall()
     assert rows == [("done",)]
+
+
+def test_safe_extract_rejects_symlink_absolute_dup(tmp_path):
+    import stat
+    import zipfile
+    from core.file_handler import safe_extract_zip
+    dest = tmp_path / "proj"
+    dest.mkdir()
+    cases = {
+        "link.zip": ["evil-link"],
+        "abs.zip": ["/abs.txt", "C:/win.txt"],
+        "dup.zip": ["a.md", "a.md"],
+    }
+    for zname, names in cases.items():
+        zp = tmp_path / zname
+        with zipfile.ZipFile(zp, "w") as z:
+            for n in names:
+                zi = zipfile.ZipInfo(n)
+                if n == "evil-link":
+                    zi.external_attr = (stat.S_IFLNK | 0o777) << 16
+                    zi.create_system = 3
+                z.writestr(zi, "x")
+        with pytest.raises(ValueError, match="không an toàn|trùng tên"):
+            safe_extract_zip(zp, dest)
+    assert list(dest.iterdir()) == []  # fail-fast: chưa ghi gì
+
+
+def test_package_export_import_roundtrip_across_workspaces(tmp_path):
+    from core.file_handler import SafeFileHandler
+    fh1 = SafeFileHandler(tmp_path / "ws1")
+    p1 = fh1.get_project_dir("sach")
+    (p1 / "sources" / "c1.md").write_text("nguồn", encoding="utf-8")
+    (p1 / "results" / "c1.md").write_text("dịch tay sửa", encoding="utf-8")
+    fh1.write_project_manifest("sach", title="Truyện", author="TG", description="Mô tả")
+    n, skipped = fh1.build_project_zip("sach", tmp_path / "sach.zip")
+    assert n > 0 and (tmp_path / "sach.zip").is_file()
+    import shutil
+    shutil.rmtree(tmp_path / "ws1")  # mất máy cũ hoàn toàn (kể cả app.db)
+    fh2 = SafeFileHandler(tmp_path / "ws2")
+    slug, meta, rows = fh2.import_package(tmp_path / "sach.zip", policy="cancel")
+    assert slug == "sach" and meta["title"] == "Truyện"
+    p2 = fh2.base_dir / "projects" / "sach"
+    assert (p2 / "results" / "c1.md").read_text(encoding="utf-8") == "dịch tay sửa"
+    assert (p2 / "project.json").is_file()
+    assert {r[0] for r in rows} == {"c1.md"}
+
+
+def test_import_conflict_policies(tmp_path):
+    import json
+    import zipfile
+    from core.file_handler import SafeFileHandler
+    fh = SafeFileHandler(tmp_path / "ws")
+    pdir = fh.get_project_dir("sach")
+    (pdir / "sources" / "cu.md").write_text("cũ", encoding="utf-8")
+    zp = tmp_path / "new.zip"
+    with zipfile.ZipFile(zp, "w") as z:
+        z.writestr("project.json", json.dumps({"format_version": 1, "slug": "sach",
+            "title": "Mới", "author": "", "description": "",
+            "created_at": "", "updated_at": ""}))
+        z.writestr("sources/moi.md", "mới")
+    with pytest.raises(FileExistsError):
+        fh.import_package(zp, policy="cancel")
+    assert (pdir / "sources" / "cu.md").is_file()  # cancel không đụng đích
+    slug, _, _ = fh.import_package(zp, policy="rename")
+    assert slug != "sach" and (fh.base_dir / "projects" / slug / "sources" / "moi.md").is_file()
+    assert json.loads((fh.base_dir / "projects" / slug / "project.json").read_text())["slug"] == slug
+    slug2, meta2, _ = fh.import_package(zp, policy="replace")
+    assert slug2 == "sach" and meta2["title"] == "Mới"
+    assert not (fh.base_dir / "projects" / "sach" / "sources" / "cu.md").exists()
+
+
+def test_import_rejects_traversal_and_keeps_originals(tmp_path):
+    import zipfile
+    from core.file_handler import SafeFileHandler
+    fh = SafeFileHandler(tmp_path / "ws")
+    pdir = fh.get_project_dir("sach")
+    (pdir / "sources" / "cu.md").write_text("cũ", encoding="utf-8")
+    evil = tmp_path / "evil.zip"
+    with zipfile.ZipFile(evil, "w") as z:
+        z.writestr("project.json", '{"format_version": 1, "slug": "sach"}')
+        z.writestr("../../poc.txt", "x")
+    with pytest.raises(ValueError, match="không an toàn"):
+        fh.import_package(evil, policy="replace")
+    assert (pdir / "sources" / "cu.md").read_text(encoding="utf-8") == "cũ"
+    assert not (tmp_path / "poc.txt").exists()
+    bad = tmp_path / "bad.zip"
+    with zipfile.ZipFile(bad, "w") as z:
+        z.writestr("project.json", '{"format_version": 1, "slug": "sach"}')
+        z.writestr("sources/ok.md", "ok")
+    bad.write_bytes(bad.read_bytes()[:20])  # cắt cụt → hỏng giữa chừng
+    with pytest.raises(Exception):
+        fh.import_package(bad, policy="replace")
+    assert (pdir / "sources" / "cu.md").is_file()
+
+
+def test_build_skips_symlinks_and_dotfiles(tmp_path):
+    from core.file_handler import SafeFileHandler
+    import zipfile
+    fh = SafeFileHandler(tmp_path / "ws")
+    pdir = fh.get_project_dir("sach")
+    (pdir / "sources" / "c1.md").write_text("x", encoding="utf-8")
+    outside = tmp_path / "secret.txt"
+    outside.write_text("BÍ MẬT NGOÀI PROJECT", encoding="utf-8")
+    (pdir / "assets" / "link").symlink_to(outside)
+    (pdir / "sources" / ".DS_Store").write_text("rác", encoding="utf-8")
+    fh.write_project_manifest("sach")
+    n, skipped = fh.build_project_zip("sach", tmp_path / "sach.zip")
+    names = zipfile.ZipFile(tmp_path / "sach.zip").namelist()
+    assert "sources/c1.md" in names and "project.json" in names
+    assert not any("link" in x or "DS_Store" in x for x in names)
+    for x in names:
+        assert "BÍ MẬT" not in zipfile.ZipFile(tmp_path / "sach.zip").read(x).decode("utf-8", "replace")
