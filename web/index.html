@@ -25,7 +25,9 @@
 <h2>Dự án</h2>
 <p style="color:var(--text-muted)">Quản lý thư mục tài liệu và kết quả xử lý.</p>
 <div class="row"><button class="btn pri" onclick="projDlg.showModal()">+ Tạo dự án</button>
-<button class="btn" onclick="listProjects()">🔄 Làm mới</button></div>
+<button class="btn" onclick="listProjects()">🔄 Làm mới</button>
+<button class="btn" onclick="$('importFile').click()">📥 Nhập project (.zip)</button>
+<input type="file" id="importFile" accept=".zip" style="display:none" onchange="importProject(this)"></div>
 <div id="pCards" class="cards"></div>
 <dialog id="projDlg">
 <h3>Tạo dự án mới</h3>

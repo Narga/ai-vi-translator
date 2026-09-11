@@ -26,6 +26,7 @@ return `<div class="pcard"><h3 class="${pct>=100&&n>0?'done':''}">`
 +(p.description?`<div class="pdesc">${esc(p.description)}</div>`:'')
 +`<div class="row spread"><span><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 2h5l3 3v9H4z"/><path d="M9 2v3h3"/></svg> ${dn}/${n} tập tin</span>`
 +`<span><button class="icon-btn" onclick="openInfo('${e}')" title="Sửa thông tin dự án"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="6"/><path d="M8 7v4M8 5v.5"/></svg></button> `
++`<button class="icon-btn" data-act="export" data-slug="${esc(p.slug)}" title="Tải về bản sao lưu (.zip)"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 2v8M5 7l3 3 3-3M3 12v2h10v-2"/></svg></button> `
 +`<button class="icon-btn" onclick="archiveProject('${e}')" title="Nén + lưu trữ dự án vào archive/"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 5h12v8H2z"/><path d="M2 5l2-2h8l2 2M6 9h4"/></svg></button> `
 +`<button class="icon-btn" onclick="delProject('${e}')" title="Xóa toàn bộ dự án"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 4h12M6 4V2h4v2M4 4l1 10h6l1-10"/></svg></button></span></div>`
 +`<div class="row spread"><span>Tiến độ</span><span>${pct}%</span></div>`
@@ -47,3 +48,44 @@ if(!confirm('Nén + lưu trữ toàn bộ dự án '+slug+' vào archive/?'))ret
 try{const r=await fetch('/api/projects/'+encodeURIComponent(slug)+'/archive',{method:'POST'}).then(J);
 toast('Đã lưu trữ: '+r.path);}catch(e){toast(e.message,true);return;}
 listProjects();}
+document.querySelector('#pCards').addEventListener('click', e => {  // delegation cho nút export (slug có ' vẫn an toàn)
+    const b = e.target.closest('[data-act]');
+    if (!b) return;
+    if (b.dataset.act === 'export') exportProject(b.dataset.slug);
+});
+function exportProject(slug) {
+    toast('Đang tạo gói sao lưu cho ' + slug + '…');
+    window.location.href = '/api/projects/' + encodeURIComponent(slug) + '/export';
+}
+async function importProject(input) {
+    const f = input.files && input.files[0];
+    input.value = '';
+    if (!f) return;
+    const send = async (policy, slug) => {
+        const fd = new FormData();
+        fd.append('file', f, f.name);
+        fd.append('policy', policy);
+        if (slug) fd.append('slug', slug);
+        return fetch('/api/projects/import', { method: 'POST', body: fd }).then(J);
+    };
+    try {
+        const r = await send('cancel');
+        toast('Đã nhập project: ' + r.slug);
+    } catch (e) {
+        if (!/tồn tại/.test(e.message)) { toast(e.message, true); return; }
+        if (confirm(`Project đã tồn tại. Ghi đè toàn bộ nội dung?`)) {
+            try {
+                const r = await send('replace');
+                toast('Đã ghi đè project: ' + r.slug);
+            } catch (e2) { toast(e2.message, true); return; }
+        } else {
+            const slug = prompt('Nhập slug mới (để trống = hủy):', '');
+            if (!slug || !slug.trim()) { toast('Đã hủy nhập.'); return; }
+            try {
+                const r = await send('rename', slug.trim());
+                toast('Đã nhập project: ' + r.slug);
+            } catch (e3) { toast(e3.message, true); return; }
+        }
+    }
+    listProjects();
+}

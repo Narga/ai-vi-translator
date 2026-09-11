@@ -36,6 +36,7 @@ WEB_DIR = PROJECT_ROOT / "web"
 THINKING_LEVELS = AIProviderManager.THINKING_LEVELS  # hằng số, không bị patch trong test
 
 _translate_lock = threading.Lock()
+_archive_lock = threading.Lock()  # serialize archive/export/import/restore/delete-archive
 _active_job = None  # (project, file) đang dịch — chặn xóa/đổi tên đích đang chạy
 _cancel_event = threading.Event()  # hủy phiên đang chạy (POST /api/translate/cancel)
 _STARTED_AT = datetime.datetime.now().isoformat(timespec="seconds")
@@ -375,6 +376,29 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(raw)
 
+    def _parse_multipart(self, raw: bytes, boundary: bytes):
+        """Bóc 1 part file + text fields. Không rsplit mù (binary-safe tương đối)."""
+        fields, file_content, file_name = {}, None, None
+        for chunk in raw.split(b"--" + boundary):
+            if b'name="' not in chunk:
+                continue
+            head, sep, body = chunk.partition(b"\r\n\r\n")
+            if not sep or head.endswith(b"--"):
+                continue
+            body = body[:-2] if body.endswith(b"\r\n") else body
+            nm = re.search(rb'name="([^"]+)"', head)
+            fn = re.search(rb'filename="([^"]+)"', head)
+            if not nm:
+                continue
+            if fn:
+                file_content = body
+                file_name = fn.group(1).decode("utf-8", "replace")
+            else:
+                fields[nm.group(1).decode()] = body.decode("utf-8", "replace")
+        if file_content is None:
+            raise ValueError("Thiếu file (multipart field 'file')")
+        return fields, (file_name, file_content)
+
     # ---- GET ----
     def do_GET(self):
         u = urllib.parse.urlparse(self.path)
@@ -563,6 +587,44 @@ class Handler(BaseHTTPRequestHandler):
             except ValueError as e:
                 return self._err(str(e))
 
+        if u.path.startswith("/api/projects/") and u.path.endswith("/export"):
+            slug = urllib.parse.unquote(u.path[len("/api/projects/"):-len("/export")].strip("/"))
+            try:
+                from core.fileops import guard_name as _g
+                clean = _g(slug)
+                pdir = (fh.base_dir / "projects" / clean).resolve()
+                try:
+                    pdir.relative_to(fh.base_dir)
+                except ValueError:
+                    raise ValueError(f"Đường dẫn không an toàn: {slug!r}")
+                if not pdir.is_dir():
+                    return self._err(f"Không tìm thấy dự án: {slug}", 404)
+                import tempfile
+                fd, tmp = tempfile.mkstemp(suffix=".zip")
+                os.close(fd)
+                try:
+                    with _archive_lock:  # chỉ giữ lúc tạo snapshot, RELEASE trước stream
+                        if not (pdir / "project.json").is_file():
+                            con = get_db()  # legacy: tạo manifest từ DB, không ghi đè bản hợp lệ
+                            row = con.execute(
+                                "SELECT title, author, description FROM projects WHERE slug=?",
+                                (clean,)).fetchone()
+                            con.close()
+                            if row:
+                                fh.write_project_manifest(clean, row[0] or "",
+                                                          row[1] or "", row[2] or "")
+                        fh.build_project_zip(clean, tmp)
+                    return self._send_file(Path(tmp), f"{clean}.zip")
+                finally:
+                    try:
+                        os.unlink(tmp)
+                    except OSError:
+                        pass
+            except FileNotFoundError as e:
+                return self._err(str(e), 404)
+            except ValueError as e:
+                return self._err(str(e))
+
         if u.path == "/api/chunks":
             project, fname = q.get("project", [""])[0], q.get("file", [""])[0]
             try:
@@ -639,6 +701,50 @@ class Handler(BaseHTTPRequestHandler):
     # ---- POST ----
     def do_POST(self):
         u = urllib.parse.urlparse(self.path)
+
+        if u.path == "/api/projects/import":
+            ctype = self.headers.get("Content-Type", "")
+            if "multipart/form-data" not in ctype or "boundary=" not in ctype:
+                return self._err("Thiếu file (multipart field 'file')")
+            boundary = ctype.split("boundary=")[-1].strip().strip('"').encode()
+            try:
+                length = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                length = 0
+            raw = self.rfile.read(length) if length else b""
+            try:
+                fields, (_, file_content) = self._parse_multipart(raw, boundary)
+            except ValueError as e:
+                return self._err(str(e))
+            policy = (fields.get("policy") or "cancel").lower()
+            slug_param = (fields.get("slug") or "").strip() or None
+            if policy not in ("cancel", "rename", "replace"):
+                return self._err("policy phải là cancel|rename|replace")
+            import tempfile
+            fd, tmp = tempfile.mkstemp(suffix=".zip")
+            os.close(fd)
+            try:
+                Path(tmp).write_bytes(file_content)
+                with _archive_lock:
+                    slug, meta, rows = SafeFileHandler().import_package(tmp, slug_param, policy)
+                    _save_project_meta(slug, meta.get("title", ""),
+                                       meta.get("author", ""), meta.get("description", ""))
+                    for name, status, chunks, chars in rows:
+                        _upsert_file(slug, name, chars, chunks, status)
+                return self._json({"success": True, "slug": slug})
+            except FileExistsError as e:
+                return self._err(str(e), 409)
+            except FileNotFoundError as e:
+                return self._err(str(e), 404)
+            except ValueError as e:
+                return self._err(str(e))
+            except OSError as e:
+                return self._err(f"Lỗi hệ thống: {e}", 500)
+            finally:
+                try:
+                    os.unlink(tmp)
+                except OSError:
+                    pass
 
         m = re.match(r"^/api/plugins/([^/]+)/([^/]+)$", u.path)
         if m:

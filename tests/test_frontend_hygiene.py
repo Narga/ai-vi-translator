@@ -181,6 +181,14 @@ def test_tools_wiring_and_safety():
     assert "loadPluginToggles()" in open(JS_DIR / "init.js").read()
 
 
+def test_portable_buttons_wiring():
+    html = INDEX_HTML.read_text(encoding="utf-8")
+    s = _src("projects.js")
+    assert 'data-act="export"' in s and "exportProject(" in s  # delegation, không inline slug
+    assert "importProject(" in s and 'id="importFile"' in html
+    assert "policy" in s  # đủ 3 nhánh cancel/replace/rename
+
+
 def test_diff_wiring_and_safety():
     import re as _re
     html = INDEX_HTML.read_text(encoding="utf-8")

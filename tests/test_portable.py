@@ -120,6 +120,48 @@ def _upload_raw(app, slug, side, fname, text):
         pass
 
 
+def _save_raw(app, slug, fname, content, side="results"):
+    s, _, _ = call(app, "POST", "/api/save",
+                   {"project": slug, "file": fname, "content": content, "side": side})
+    assert s == 200
+
+
+def _import_multipart(app, zip_bytes, fname="sach.zip", policy="cancel", slug=None):
+    boundary = "----PlanTestBoundary123"
+    body = (f"--{boundary}\r\nContent-Disposition: form-data; name=\"policy\"\r\n\r\n{policy}\r\n"
+            f"--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{fname}\"\r\n"
+            f"Content-Type: application/zip\r\n\r\n").encode() + zip_bytes + \
+        f"\r\n--{boundary}--\r\n".encode()
+    if slug:
+        body = body.replace(f"--{boundary}--".encode(),
+                            (f"--{boundary}\r\nContent-Disposition: form-data; name=\"slug\"\r\n\r\n"
+                             f"{slug}\r\n--{boundary}--\r\n").encode())
+    req = urllib.request.Request(app + "/api/projects/import", data=body, method="POST",
+                                 headers={"Content-Type": f"multipart/form-data; boundary={boundary}"})
+    try:
+        with urllib.request.urlopen(req) as r:
+            return r.status, json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        return e.code, json.loads(e.read())
+
+
+def test_manifest_failure_blocks_db_commit(app, tmp_path, monkeypatch):
+    import sqlite3
+    import core.file_handler as fhmod
+
+    def boom(self, *a, **k):
+        raise OSError("disk đầy (giả lập)")
+
+    monkeypatch.setattr(fhmod.SafeFileHandler, "write_project_manifest", boom)
+    s, _, b = call(app, "POST", "/api/projects", {"slug": "Sach", "title": "T"})
+    assert s == 500 and "manifest" in json.loads(b)["error"]
+    from core.app_db import get_db as real_get_db
+    con = real_get_db(tmp_path / "app.db")
+    rows = con.execute("SELECT slug FROM projects WHERE slug='Sach'").fetchall()
+    con.close()
+    assert rows == []
+
+
 def test_list_prefers_manifest_over_db(app, tmp_path):
     assert call(app, "POST", "/api/projects", {"slug": "Sach", "title": "DB"})[0] == 200
     (tmp_path / "workspace" / "projects" / "Sach" / "project.json").write_text(json.dumps(
@@ -144,6 +186,51 @@ def test_reindex_endpoint_rebuilds_rows(app, tmp_path):
     rows = sqlite3.connect(db).execute(
         "SELECT status FROM files WHERE project_slug='Sach'").fetchall()
     assert rows == [("done",)]
+
+
+def test_export_import_via_routes(app, tmp_path):
+    assert call(app, "POST", "/api/projects", {"slug": "Sach", "title": "T"})[0] == 200
+    _upload_raw(app, "Sach", "sources", "c1.md", "nguồn")
+    _save_raw(app, "Sach", "c1.md", "dịch tay")
+    s, h, zb = call(app, "GET", "/api/projects/Sach/export")
+    assert s == 200 and h.get("Content-Type") == "application/zip"
+    assert "attachment" in h.get("Content-Disposition", "")
+    import io
+    import zipfile as _zf
+    zf = _zf.ZipFile(io.BytesIO(zb))
+    assert "project.json" in zf.namelist() and "results/c1.md" in zf.namelist()
+    assert zf.read("results/c1.md").decode("utf-8") == "dịch tay"
+    assert call(app, "DELETE", "/api/projects/Sach")[0] == 200
+    s, d = _import_multipart(app, zb)
+    assert s == 200 and d["slug"] == "Sach"
+    assert "c1.md" in json.loads(call(app, "GET", "/api/projects/Sach/files")[2])["results"]
+    projs = json.loads(call(app, "GET", "/api/projects")[2])["projects"]
+    assert [p for p in projs if p["slug"] == "Sach"][0]["title"] == "T"
+
+
+def test_import_missing_db_rebuilds_index(app, tmp_path):
+    assert call(app, "POST", "/api/projects", {"slug": "Sach", "title": "T"})[0] == 200
+    _upload_raw(app, "Sach", "sources", "c1.md", "nguồn")
+    s, _, zb = call(app, "GET", "/api/projects/Sach/export")
+    assert s == 200
+    (tmp_path / "app.db").unlink()  # mất DB hoàn toàn
+    import shutil
+    shutil.rmtree(tmp_path / "workspace" / "projects")  # mất cả thư mục (máy mới)
+    s, d = _import_multipart(app, zb, policy="cancel")
+    assert s == 200
+    projs = json.loads(call(app, "GET", "/api/projects")[2])["projects"]
+    assert [p for p in projs if p["slug"] == "Sach"][0]["title"] == "T"
+
+
+def test_import_conflict_cancel_409_then_replace(app, tmp_path):
+    assert call(app, "POST", "/api/projects", {"slug": "Sach"})[0] == 200
+    _upload_raw(app, "Sach", "sources", "cu.md", "cũ")
+    s, _, zb = call(app, "GET", "/api/projects/Sach/export")
+    assert s == 200
+    s, d = _import_multipart(app, zb, policy="cancel")
+    assert s == 409  # trùng slug, không rename/replace
+    s, d = _import_multipart(app, zb, policy="replace")
+    assert s == 200 and d["slug"] == "Sach"
 
 
 def test_safe_extract_rejects_symlink_absolute_dup(tmp_path):
