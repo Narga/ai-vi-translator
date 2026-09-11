@@ -250,6 +250,8 @@ class SafeFileHandler:
                 shutil.rmtree(dest)
             os.replace(tmp, dest)  # atomic cùng ổ đĩa
             tmp = None
+            for sub in ("sources", "results", "assets"):  # zip không lưu dir rỗng → dựng lại
+                (dest / sub).mkdir(parents=True, exist_ok=True)
             # 6. đồng bộ slug manifest theo dirname (dirname thắng) + reindex
             final_meta = dict(got)
             final_meta["slug"] = dest.name
@@ -374,6 +376,34 @@ class SafeFileHandler:
         if not d.is_dir():
             raise FileNotFoundError(f"Không tìm thấy dự án: {slug}")
         shutil.rmtree(d)
+
+    def _archive_path(self, filename: str) -> Path:
+        """Validate tên zip nằm trong archive/ và là file. Chung cho download/restore/delete."""
+        clean = self._sanitize_name(filename)
+        if "." not in clean or clean.rsplit(".", 1)[-1].lower() != "zip":
+            raise ValueError(f"Chỉ xử lý file .zip: {filename!r}")
+        target = (self.base_dir / "archive" / clean).resolve()
+        try:
+            target.relative_to((self.base_dir / "archive").resolve())
+        except ValueError:
+            raise ValueError(f"Đường dẫn không an toàn: {filename!r}")
+        if not target.is_file():
+            raise FileNotFoundError(f"Bản lưu trữ không tồn tại: {filename!r}")
+        return target
+
+    def list_archives(self) -> list:
+        """Mới nhất trước. Mỗi item: filename/size/mtime (số thô — display để frontend)."""
+        adir = self.base_dir / "archive"
+        if not adir.is_dir():
+            return []
+        out = []
+        for f in sorted(adir.glob("*.zip"), key=lambda x: x.stat().st_mtime, reverse=True):
+            out.append({"filename": f.name, "size": f.stat().st_size, "mtime": f.stat().st_mtime})
+        return out
+
+    def delete_archive(self, filename: str) -> bool:
+        self._archive_path(filename).unlink()
+        return True
 
     def archive_project(self, slug: str, archive_dir: Path | None = None) -> dict:
         """Nén project thành zip (tên auto-unique) trong archive/, verify rồi xóa gốc.

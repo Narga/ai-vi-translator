@@ -201,9 +201,11 @@ def test_export_import_via_routes(app, tmp_path):
     assert "project.json" in zf.namelist() and "results/c1.md" in zf.namelist()
     assert zf.read("results/c1.md").decode("utf-8") == "dịch tay"
     assert call(app, "DELETE", "/api/projects/Sach")[0] == 200
-    s, d = _import_multipart(app, zb)
+    s, d = _import_multipart(app, zb, policy="cancel")
     assert s == 200 and d["slug"] == "Sach"
     assert "c1.md" in json.loads(call(app, "GET", "/api/projects/Sach/files")[2])["results"]
+    projs = json.loads(call(app, "GET", "/api/projects")[2])["projects"]
+    assert [p for p in projs if p["slug"] == "Sach"][0]["title"] == "T"
     projs = json.loads(call(app, "GET", "/api/projects")[2])["projects"]
     assert [p for p in projs if p["slug"] == "Sach"][0]["title"] == "T"
 
@@ -362,3 +364,29 @@ def test_build_skips_symlinks_and_dotfiles(tmp_path):
     assert not any("link" in x or "DS_Store" in x for x in names)
     for x in names:
         assert "BÍ MẬT" not in zipfile.ZipFile(tmp_path / "sach.zip").read(x).decode("utf-8", "replace")
+
+
+def test_archive_repo_crud_and_restore_is_import(app, tmp_path):
+    assert call(app, "POST", "/api/projects", {"slug": "Sach", "title": "T"})[0] == 200
+    _upload_raw(app, "Sach", "sources", "c1.md", "x")
+    s, _, b = call(app, "POST", "/api/projects/Sach/archive", {})
+    assert s == 200 and json.loads(b)["archive_file"] == "Sach.zip"
+    s, _, b = call(app, "GET", "/api/archives")
+    items = json.loads(b)["archives"]
+    assert s == 200 and len(items) == 1 and items[0]["filename"] == "Sach.zip"
+    assert items[0]["size"] > 0 and items[0]["mtime"] > 0
+    s, h, zb = call(app, "GET", "/api/archives/download?file=Sach.zip")
+    assert s == 200 and zb[:2] == b"PK"
+    assert call(app, "GET", "/api/archives/download?file=../x.zip")[0] == 400
+    s, _, b = call(app, "POST", "/api/archives/restore", {"filename": "Sach.zip"})
+    d = json.loads(b)
+    assert s == 200 and d["slug"] == "Sach"  # restore = import, đủ metadata
+    projs = json.loads(call(app, "GET", "/api/projects")[2])["projects"]
+    assert [p for p in projs if p["slug"] == "Sach"][0]["title"] == "T"
+    assert "c1.md" in json.loads(call(app, "GET", "/api/projects/Sach/files")[2])["sources"]
+    assert (tmp_path / "workspace" / "archive" / "Sach.zip").is_file()  # giữ zip sau restore
+    s, _, _ = call(app, "POST", "/api/archives/restore", {"filename": "Sach.zip"})
+    assert s == 409  # slug đã tồn tại
+    assert call(app, "DELETE", "/api/archives?filename=Sach.zip")[0] == 200
+    assert json.loads(call(app, "GET", "/api/archives")[2])["archives"] == []
+    assert call(app, "DELETE", "/api/archives?filename=Sach.zip")[0] == 404

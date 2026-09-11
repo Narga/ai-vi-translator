@@ -625,6 +625,20 @@ class Handler(BaseHTTPRequestHandler):
             except ValueError as e:
                 return self._err(str(e))
 
+        if u.path == "/api/archives":
+            fh2 = SafeFileHandler()
+            return self._json({"archives": fh2.list_archives()})
+
+        if u.path == "/api/archives/download":
+            fname = q.get("file", [""])[0]
+            try:
+                target = SafeFileHandler()._archive_path(fname)  # ValueError → 400, FNFE → 404
+                return self._send_file(target, target.name)
+            except FileNotFoundError as e:
+                return self._err(str(e), 404)
+            except ValueError as e:
+                return self._err(str(e))
+
         if u.path == "/api/chunks":
             project, fname = q.get("project", [""])[0], q.get("file", [""])[0]
             try:
@@ -880,6 +894,30 @@ class Handler(BaseHTTPRequestHandler):
                 return self._err(str(e), 404)
             except ValueError as e:
                 return self._err(str(e))
+
+        if u.path == "/api/archives/restore":
+            data = self._body_json()
+            if not isinstance(data, dict):
+                return self._err("JSON phải là object")
+            fname = (data.get("filename") or "").strip()
+            try:
+                with _archive_lock:
+                    fh3 = SafeFileHandler()
+                    src = fh3._archive_path(fname)  # validate trước (400/404)
+                    slug, meta, rows = fh3.import_package(src, None, "cancel")  # restore = import; trùng → 409
+                    _save_project_meta(slug, meta.get("title", ""),
+                                       meta.get("author", ""), meta.get("description", ""))
+                    for name, status, chunks, chars in rows:
+                        _upsert_file(slug, name, chars, chunks, status)
+                return self._json({"success": True, "slug": slug})
+            except FileExistsError as e:
+                return self._err(str(e), 409)
+            except FileNotFoundError as e:
+                return self._err(str(e), 404)
+            except ValueError as e:
+                return self._err(str(e))
+            except OSError as e:
+                return self._err(f"Lỗi hệ thống: {e}", 500)
 
         if u.path.startswith("/api/projects/") and u.path.endswith("/prompt-backup"):
             slug = urllib.parse.unquote(u.path[len("/api/projects/"):-len("/prompt-backup")].strip("/"))
@@ -1233,6 +1271,17 @@ class Handler(BaseHTTPRequestHandler):
                 SafeFileHandler().delete_file(slug, fname)
                 _delete_file_row(slug, fname)
                 return self._json({"ok": True})
+            except FileNotFoundError as e:
+                return self._err(str(e), 404)
+            except ValueError as e:
+                return self._err(str(e))
+
+        if u.path == "/api/archives":
+            fname = urllib.parse.parse_qs(u.query).get("filename", [""])[0]
+            try:
+                with _archive_lock:
+                    SafeFileHandler().delete_archive(fname)
+                return self._json({"success": True})
             except FileNotFoundError as e:
                 return self._err(str(e), 404)
             except ValueError as e:
