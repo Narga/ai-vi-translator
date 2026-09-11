@@ -187,6 +187,11 @@ def test_portable_buttons_wiring():
     assert 'data-act="export"' in s and "exportProject(" in s  # delegation, không inline slug
     assert "importProject(" in s and 'id="importFile"' in html
     assert "policy" in s  # đủ 3 nhánh cancel/replace/rename
+    assert 'id="archDlg"' in html and 'aria-labelledby="archTitle"' in html
+    assert 'id="archRows"' in html and 'id="archEmpty"' in html  # tbody + p tách riêng
+    assert "openArch" in html and "archRestore(" in s and "archDel(" in s
+    css = open(REPO / "web" / "css" / "app.css").read()
+    assert "#archTable" in css
 
 
 def test_diff_wiring_and_safety():

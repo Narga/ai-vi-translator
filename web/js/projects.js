@@ -46,8 +46,57 @@ listProjects();}
 async function archiveProject(eslug){const slug=decodeURIComponent(eslug);
 if(!confirm('Nén + lưu trữ toàn bộ dự án '+slug+' vào archive/?'))return;
 try{const r=await fetch('/api/projects/'+encodeURIComponent(slug)+'/archive',{method:'POST'}).then(J);
-toast('Đã lưu trữ: '+r.path);}catch(e){toast(e.message,true);return;}
+toast('Đã lưu trữ: '+r.archive_file);}catch(e){toast(e.message,true);return;}
 listProjects();}
+async function openArch() {
+    try {
+        const d = await fetch('/api/archives').then(J);
+        const tb = $('archRows');
+        tb.innerHTML = '';
+        $('archEmpty').style.display = d.archives.length ? 'none' : '';
+        d.archives.forEach(a => {
+            const tr = document.createElement('tr');
+            const tdN = document.createElement('td');
+            tdN.textContent = a.filename;
+            tdN.title = new Date(a.mtime * 1000).toLocaleString('vi-VN');
+            const tdS = document.createElement('td');
+            tdS.textContent = a.size < 1048576 ? (a.size / 1024).toFixed(1) + ' KB' : (a.size / 1048576).toFixed(1) + ' MB';
+            const tdB = document.createElement('td');
+            [['Tải', () => archDownload(a.filename)], ['Khôi phục', () => archRestore(a.filename)], ['Xóa', () => archDel(a.filename)]].forEach(([label, fn]) => {
+                const b = document.createElement('button');
+                b.className = 'btn';
+                b.textContent = label;
+                b.onclick = fn;
+                tdB.appendChild(b);
+            });
+            tr.appendChild(tdN); tr.appendChild(tdS); tr.appendChild(tdB);
+            tb.appendChild(tr);
+        });
+        $('archMsg').textContent = `${d.archives.length} bản lưu.`;
+        archDlg.showModal();
+    } catch (e) { toast(e.message, true); }
+}
+function archDownload(f) {
+    window.location.href = '/api/archives/download?file=' + encodeURIComponent(f);
+}
+async function archRestore(f) {
+    if (!confirm(`Khôi phục ${f} về Dashboard?`)) return;
+    try {
+        const r = await fetch('/api/archives/restore', { method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ filename: f }) }).then(J);
+        toast('Đã khôi phục: ' + r.slug);
+    } catch (e) { toast(e.message, true); return; }
+    archDlg.close(); listProjects();
+}
+async function archDel(f) {
+    if (!confirm(`Xóa VĨNH VIỄN bản lưu ${f}? Không hoàn tác được.`)) return;
+    try {
+        await fetch('/api/archives?filename=' + encodeURIComponent(f), { method: 'DELETE' }).then(J);
+        toast('Đã xóa bản lưu.');
+    } catch (e) { toast(e.message, true); return; }
+    openArch(); listProjects();
+}
 document.querySelector('#pCards').addEventListener('click', e => {  // delegation cho nút export (slug có ' vẫn an toàn)
     const b = e.target.closest('[data-act]');
     if (!b) return;

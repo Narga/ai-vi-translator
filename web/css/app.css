@@ -70,6 +70,8 @@ table{border-collapse:collapse;width:100%}td,th{border:1px solid #ddd;padding:6p
 #wTerm .err{color:#f87171}#wTerm .ok{color:#4ade80}
 #toolLog{background:#0b1220;color:#c9d4e3;font-family:monospace;font-size:12px;border-radius:8px;padding:10px;min-height:48px;max-height:160px;overflow-y:auto;white-space:pre-wrap}
 #toolLog .err{color:#f87171}
+#archTable{width:100%;border-collapse:collapse;font-size:14px}
+#archTable td{padding:6px 8px;border-bottom:1px solid var(--border)}
 #toolCols{display:grid;grid-template-columns:300px 1fr;gap:12px;align-items:start}
 #toolFileList{overflow:auto;max-height:60vh;min-height:120px}
 #toolFileList .pfile{cursor:default}

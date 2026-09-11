@@ -27,6 +27,7 @@
 <div class="row"><button class="btn pri" onclick="projDlg.showModal()">+ Tạo dự án</button>
 <button class="btn" onclick="listProjects()">🔄 Làm mới</button>
 <button class="btn" onclick="$('importFile').click()">📥 Nhập project (.zip)</button>
+<button class="btn" onclick="openArch()">📦 Kho lưu trữ</button>
 <input type="file" id="importFile" accept=".zip" style="display:none" onchange="importProject(this)"></div>
 <div id="pCards" class="cards"></div>
 <dialog id="projDlg">
@@ -44,6 +45,13 @@
 <label class="label-tracked">Mô tả</label><textarea id="ipDesc" rows="3" class="textarea"></textarea>
 <div class="row"><button class="btn" onclick="infoDlg.close()">Hủy bỏ</button>
 <button class="btn pri" onclick="saveInfo()">Lưu</button></div>
+</dialog>
+<dialog id="archDlg" aria-labelledby="archTitle">
+<h3 id="archTitle">📦 Kho lưu trữ</h3>
+<p id="archMsg" class="f7"></p>
+<p id="archEmpty" class="f7" style="display:none">Kho trống.</p>
+<table id="archTable"><tbody id="archRows"></tbody></table>
+<div class="row"><button class="btn" onclick="archDlg.close()" aria-label="Đóng kho lưu trữ">Đóng</button></div>
 </dialog>
 <h3>Lịch sử chạy</h3>
 <table class="table-minimal"><thead><tr><th>Dự án</th><th>File</th><th>Provider/Model</th><th>Trạng thái</th><th>Bắt đầu</th></tr></thead><tbody id="pHist"></tbody></table>

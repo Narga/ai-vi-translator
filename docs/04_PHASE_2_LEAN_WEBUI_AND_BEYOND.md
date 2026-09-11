@@ -120,6 +120,14 @@ Thanh Sidebar (Thu gọn được 260px -> 64px):
 | 42 | `PUT /api/plugins/{id}` | `{"enabled":bool}` | `{"id","enabled"}` | Phase 5: hot-toggle global (`config/plugins.json`), không restart; id xấu → 400 |
 | 43 | `POST /api/plugins/{id}/{action}` | `{"project","files[]","side","target","title","author"}` | convert: `{converted,skipped,errors}`; epub: `{path,chapters}` | Phase 5: plugin/action tắt → 404; `ValueError` → 400; lỗi lạ → 500; plugin không chạm app_db |
 | 44 | `GET /api/plugins/{id}/download?project=&file=` | — | file `.epub`/`.zip` trong `assets/` | Phase 5: chỉ `.epub`/`.zip`; traversal → 400; plugin tắt/thiếu file → 404 |
+| 45 | `GET /api/projects/{slug}/export` | — | zip stream `application/zip` | Portable: whitelist root + bỏ symlink/dotfiles; tmp đĩa; 404 không tạo thư mục ma |
+| 46 | `POST /api/projects/import` (multipart) | file zip + `slug?` + `policy=cancel\|rename\|replace` | `{success,slug}` / 409 trùng (cancel) | Validate → tmp → verify → thay thế → reindex; MVP đọc raw-RAM |
+| 47 | `POST /api/projects/{slug}/archive` | `{}` (1 confirm UI) | `{success,archive_file,size,path}` | Tên auto-unique; testzip trước xóa; 409 khi đang dịch; lock hẹp |
+| 48 | `GET /api/archives` | — | `{archives:[{filename,size,mtime}]}` | Mới nhất trước; số thô, display ở frontend |
+| 49 | `GET /api/archives/download?file=` | — | zip stream | `.zip` + traversal check |
+| 50 | `DELETE /api/archives?filename=` | — | `{success:true}` | Xóa vĩnh viễn (1 confirm rõ ràng ở UI) |
+| 51 | `POST /api/archives/restore` | `{"filename"}` | `{success,slug}` / 409 slug tồn tại | Alias của import (nguồn = file kho); giữ zip; manifest → meta |
+| 52 | `POST /api/projects/{slug}/reindex` | — | `{"files": n}` | Quét lại rows từ filesystem; import/restore tự gọi |
 
 Ví dụ SSE khi bấm **Gửi AI** (chế độ đơn file):
 ```text

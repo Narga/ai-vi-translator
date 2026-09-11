@@ -55,6 +55,7 @@
 
 ## Backlog — chỉ làm khi cần (user chốt hoãn, không mang số pha)
 
+- Archive & Backup (`docs/22_*`, 2 Phase — đang triển khai): P1 package portable (`project.json` là contract, DB là index, import/export dùng chung format) → P2 archive/kho thích ứng (restore = import, 1 confirm, tên auto-unique).
 - Token/chi phí ước tính trong dialog Gửi AI (hiển thị, không cam kết).
 - Find-replace: preview số match mỗi file (dry-run) + undo `.bak` trước ghi.
 - Tải 100 chương + script 1-click local (khi cần mới làm).
@@ -69,7 +70,7 @@
 ## Câu hỏi mở (cần user quyết)
 
 1. ~~Preview: pane thứ 3 hay toggle?~~ → **ĐÃ CHỐT: modal `<dialog>` on-demand.**
-2. Archive: chỉ nén+xóa (hiện tại) hay cần thêm nút khôi phục trong UI? *(còn mở)*
+2. Archive: chỉ nén+xóa (hiện tại) hay cần thêm nút khôi phục trong UI? → **ĐÃ CÓ PHƯƠNG ÁN: `docs/22_*` (export + kho đầy đủ), chờ duyệt lịch làm.**
 3. ~~`web/vendor/`: commit kèm hay tải riêng?~~ → **ĐÃ CHỐT: commit kèm.**
 4. *(Đã đóng)* Split `index.html`, tên file gộp `*_gop`, CLI `--handoff` (handoff đã hoãn).
 5. Phase 5 polish UI: duyệt phạm vi đề xuất trên? Dark mode có làm luôn không? *(mới)*
