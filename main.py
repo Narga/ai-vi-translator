@@ -100,6 +100,55 @@ def _save_project_meta(slug, title, author, description):
     con.close()
 
 
+def ensure_portable_projects(fh=None, con=None):
+    """Boot scan (idempotent): manifest thiếu → ghi (từ DB hoặc rỗng);
+    manifest.slug lệch dirname → ghi lại theo dirname (dirname thắng);
+    thiếu DB row → INSERT stub; dọn rows mồ côi (slug mất thư mục).
+    Chỉ stat + ghi file thiếu — KHÔNG reindex files toàn workspace (đắt)."""
+    fh = fh or SafeFileHandler()
+    own = False
+    if con is None:
+        con = get_db()
+        own = True
+    try:
+        base = fh.base_dir / "projects"
+        slugs = set()
+        if base.is_dir():
+            for d in sorted(base.iterdir()):
+                if not d.is_dir():
+                    continue
+                slugs.add(d.name)
+                meta = fh.read_project_manifest(d)
+                if not meta or meta.get("slug") != d.name:
+                    row = con.execute(
+                        "SELECT title, author, description FROM projects WHERE slug=?",
+                        (d.name,)).fetchone()
+                    t, a, de = (row[0] or "", row[1] or "", row[2] or "") if row else ("", "", "")
+                    if meta:  # giữ meta cũ, chỉ fix slug
+                        t, a, de = meta.get("title", t), meta.get("author", a), \
+                            meta.get("description", de)
+                    fh.write_project_manifest(d.name, t, a, de)
+                now = datetime.datetime.now().isoformat(timespec="seconds")
+                con.execute("INSERT OR IGNORE INTO projects(slug, created_at) VALUES (?,?)",
+                            (d.name, now))
+        for (s,) in con.execute("SELECT slug FROM projects").fetchall():
+            if s not in slugs:
+                con.execute("DELETE FROM files WHERE project_slug=?", (s,))
+                con.execute("DELETE FROM projects WHERE slug=?", (s,))
+        con.commit()
+    finally:
+        if own:
+            con.close()
+
+
+def _reindex_project(slug):
+    """Quét lại files rows từ filesystem. Trả số rows. Dùng sau import/restore + endpoint."""
+    rows = SafeFileHandler().scan_project_files(slug)
+    for name, status, chunks, chars in rows:
+        _upsert_file(slug, name, chars, chunks, status)
+    return len(rows)
+
+
 def _job_blocks(slug: str, fname: str | None = None) -> bool:
     """True nếu phiên đang chạy đụng project/file. fname=None = cả project.
     Tương thích _active_job dạng (slug, fname-str) của single và (slug, [files]) của merge."""
@@ -453,6 +502,10 @@ class Handler(BaseHTTPRequestHandler):
                         res = {f.name for f in (d / "results").iterdir() if f.is_file()} \
                             if (d / "results").exists() else set()
                         m = meta.get(d.name, {"title": "", "author": "", "description": ""})
+                        disk = fh.project_meta(d)  # manifest thắng DB (SSOT ở đĩa)
+                        m = {"title": disk.get("title") or m["title"],
+                             "author": disk.get("author") or m["author"],
+                             "description": disk.get("description") or m["description"]}
                         projs.append({"slug": d.name, "title": m["title"], "author": m["author"],
                                       "description": m["description"],
                                       "sources": len(src), "results": len(res),
@@ -462,7 +515,7 @@ class Handler(BaseHTTPRequestHandler):
         if u.path.startswith("/api/projects/") and u.path.endswith("/info"):
             slug = urllib.parse.unquote(u.path[len("/api/projects/"):-len("/info")].strip("/"))
             try:
-                SafeFileHandler().require_project_dir(slug)
+                pdir = SafeFileHandler().require_project_dir(slug)
             except FileNotFoundError as e:
                 return self._err(str(e), 404)
             except ValueError as e:
@@ -471,10 +524,14 @@ class Handler(BaseHTTPRequestHandler):
             row = con.execute("SELECT title, author, description FROM projects WHERE slug=?",
                               (slug,)).fetchone()
             con.close()
-            if row:
-                return self._json({"slug": slug, "title": row[0] or "", "author": row[1] or "",
-                                   "description": row[2] or ""})
-            return self._json({"slug": slug, "title": "", "author": "", "description": ""})
+            disk = SafeFileHandler().project_meta(pdir)  # manifest thắng DB
+            base = {"title": row[0] or "", "author": row[1] or "",
+                    "description": row[2] or ""} if row else \
+                {"title": "", "author": "", "description": ""}
+            return self._json({"slug": slug,
+                               "title": disk.get("title") or base["title"],
+                               "author": disk.get("author") or base["author"],
+                               "description": disk.get("description") or base["description"]})
 
         if u.path.startswith("/api/projects/") and u.path.endswith("/files"):
             slug = urllib.parse.unquote(u.path[len("/api/projects/"):-len("/files")].strip("/"))
@@ -639,6 +696,15 @@ class Handler(BaseHTTPRequestHandler):
                     shutil.rmtree(pdir, ignore_errors=True)
                 return self._err(f"Không ghi được manifest: {e}", 500)
             return self._json({"slug": slug})
+
+        if u.path.startswith("/api/projects/") and u.path.endswith("/reindex"):
+            slug = urllib.parse.unquote(u.path[len("/api/projects/"):-len("/reindex")].strip("/"))
+            try:
+                return self._json({"files": _reindex_project(slug)})
+            except FileNotFoundError as e:
+                return self._err(str(e), 404)
+            except ValueError as e:
+                return self._err(str(e))
 
         if u.path.startswith("/api/projects/") and u.path.endswith("/upload"):
             slug = urllib.parse.unquote(u.path[len("/api/projects/"):-len("/upload")].strip("/"))
@@ -1272,6 +1338,10 @@ def run(host="127.0.0.1", port=8000):
     WEB_DIR.mkdir(parents=True, exist_ok=True)
     if not (WEB_DIR / "index.html").exists():
         (WEB_DIR / "index.html").write_text("<h1>Content Translator — thiếu web/index.html</h1>", encoding="utf-8")
+    try:
+        ensure_portable_projects()  # manifest thiếu → ghi; dọn rows mồ côi (idempotent, rẻ)
+    except Exception as e:
+        logger.warning("ensure_portable_projects bỏ qua: %s", e)
     print(f"🌐 Mở http://{host}:{port}")
     ThreadingHTTPServer((host, port), Handler).serve_forever()
 

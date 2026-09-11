@@ -76,3 +76,71 @@ def test_manifest_invalid_falls_back(tmp_path):
     assert fh.read_project_manifest(pdir) == {}
     (pdir / "project.json").write_text('{"format_version": 99, "title": 123}', encoding="utf-8")
     assert fh.read_project_manifest(pdir) == {}
+
+
+def test_reindex_semantics_pair_only_results_binary(tmp_path):
+    from core.file_handler import SafeFileHandler
+    fh = SafeFileHandler(tmp_path / "ws")
+    pdir = fh.get_project_dir("sach")
+    (pdir / "sources" / "cap.md").write_text("nguồn", encoding="utf-8")
+    (pdir / "results" / "cap.md").write_text("dịch", encoding="utf-8")
+    (pdir / "sources" / "moi.md").write_text("mới", encoding="utf-8")
+    (pdir / "results" / "le.md").write_text("lẻ", encoding="utf-8")
+    (pdir / "sources" / "anh.png").write_bytes(b"\x89PNG-binary")
+    rows = {r[0]: r[1] for r in fh.scan_project_files("sach")}
+    assert rows == {"cap.md": "done", "moi.md": "new", "le.md": "done"}
+    assert "anh.png" not in rows
+
+
+def test_copied_dir_with_renamed_folder_uses_dirname(tmp_path):
+    import json
+    import shutil
+    from core.file_handler import SafeFileHandler
+    fh = SafeFileHandler(tmp_path / "ws")
+    pdir = fh.get_project_dir("goc")
+    (pdir / "sources" / "c1.md").write_text("x", encoding="utf-8")
+    fh.write_project_manifest("goc", title="T")
+    shutil.copytree(pdir, fh.base_dir / "projects" / "doi_ten")
+    import main as server
+    from core.app_db import get_db as real_get_db
+    con = real_get_db(tmp_path / "app.db")
+    try:
+        server.ensure_portable_projects(fh, con)
+    finally:
+        con.close()
+    assert (fh.base_dir / "projects" / "doi_ten" / "project.json").exists()
+    assert json.loads((fh.base_dir / "projects" / "doi_ten" / "project.json").read_text())["slug"] == "doi_ten"
+
+
+def _upload_raw(app, slug, side, fname, text):
+    req = urllib.request.Request(
+        f"{app}/api/projects/{slug}/upload?side={side}&filename={fname}",
+        data=text.encode(), method="POST")
+    with urllib.request.urlopen(req):
+        pass
+
+
+def test_list_prefers_manifest_over_db(app, tmp_path):
+    assert call(app, "POST", "/api/projects", {"slug": "Sach", "title": "DB"})[0] == 200
+    (tmp_path / "workspace" / "projects" / "Sach" / "project.json").write_text(json.dumps(
+        {"format_version": 1, "slug": "Sach", "title": "Dia", "author": "",
+         "description": "", "created_at": "", "updated_at": ""}), encoding="utf-8")
+    projs = json.loads(call(app, "GET", "/api/projects")[2])["projects"]
+    assert [p for p in projs if p["slug"] == "Sach"][0]["title"] == "Dia"
+
+
+def test_reindex_endpoint_rebuilds_rows(app, tmp_path):
+    import sqlite3
+    assert call(app, "POST", "/api/projects", {"slug": "Sach"})[0] == 200
+    _upload_raw(app, "Sach", "sources", "c1.md", "nguồn")
+    _upload_raw(app, "Sach", "results", "c1.md", "dịch")
+    db = tmp_path / "app.db"
+    con = sqlite3.connect(db)
+    con.execute("DELETE FROM files")
+    con.commit()
+    con.close()
+    s, _, b = call(app, "POST", "/api/projects/Sach/reindex")
+    assert s == 200 and json.loads(b)["files"] == 1
+    rows = sqlite3.connect(db).execute(
+        "SELECT status FROM files WHERE project_slug='Sach'").fetchall()
+    assert rows == [("done",)]

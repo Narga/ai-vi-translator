@@ -85,6 +85,39 @@ class SafeFileHandler:
         return {"title": m.get("title", ""), "author": m.get("author", ""),
                 "description": m.get("description", "")}
 
+    def scan_project_files(self, slug, max_chars=None):
+        """Quét filesystem → [(filename, status, chunks, chars)] cho reindex.
+        Một row đại diện cặp source/result: cặp đủ → done; chỉ sources → new;
+        chỉ results → done; binary/đọc lỗi → BỎ QUA (listing vẫn thấy).
+        chunks đếm trên bản results nếu có (bản dùng cuối), else sources;
+        max_chars LIVE từ config (không cứng số)."""
+        from core.chunker import split_text  # import muộn, tránh circular
+        from core.config import AppConfig
+        if not max_chars:
+            max_chars = AppConfig().get_config()["max_chunk_chars"]
+        pdir = self.require_project_dir(slug)
+        src = {f.name for f in (pdir / "sources").iterdir() if f.is_file()} \
+            if (pdir / "sources").is_dir() else set()
+        res = {f.name for f in (pdir / "results").iterdir() if f.is_file()} \
+            if (pdir / "results").is_dir() else set()
+        out = []
+        for name in sorted(src | res):
+            text = None
+            for side in ("results", "sources"):
+                if (name in res if side == "results" else name in src):
+                    try:
+                        text = (pdir / side / name).read_bytes().decode("utf-8")
+                        break
+                    except UnicodeDecodeError:
+                        text = None
+                        break  # binary → skip row (vẫn hiện ở listing)
+            if text is None:
+                continue
+            status = "done" if name in res else "new"
+            chunks = len(split_text(text, max_chars)) if text.strip() else 0
+            out.append((name, status, chunks, len(text.encode("utf-8"))))
+        return out
+
     def get_side_dir(self, slug: str, side: str) -> Path:
         """Thư mục sources|results của project (validate cả slug lẫn side)."""
         if side not in ("sources", "results"):
