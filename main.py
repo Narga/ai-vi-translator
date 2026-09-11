@@ -309,7 +309,7 @@ class Handler(BaseHTTPRequestHandler):
     # database: _upsert/_delete/_rename_file_row, _delete_project_rows
     # HTTP response: _json/_err (không đoán path ở handler, không tự xử conflict riêng)
     # SSE session: _translate_lock + _active_job + _cancel_event, giải phóng ở finally
-    server_version = "ContentTranslator/3.2.0"
+    server_version = "ContentTranslator/3.3.0"
 
     # ---- helpers ----
     def _json(self, obj, status=200):
@@ -414,7 +414,7 @@ class Handler(BaseHTTPRequestHandler):
         fh = SafeFileHandler()
 
         if u.path == "/api/health":
-            return self._json({"ok": True, "version": "3.2.0", "started_at": _STARTED_AT})
+            return self._json({"ok": True, "version": "3.3.0", "started_at": _STARTED_AT})
 
         if u.path == "/api/plugins":
             from plugins import list_status

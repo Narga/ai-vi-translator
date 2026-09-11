@@ -33,9 +33,7 @@ return `<div class="pcard"><h3 class="${pct>=100&&n>0?'done':''}">`
 +`<div class="pbar"><i style="width:${pct}%"></i></div></div>`;}).join('')
 ||'<p>Chưa có dự án — tạo ở trên.</p>';
 $('wProj').innerHTML=d.projects.map(p=>`<option>${esc(p.slug)}</option>`).join('');
-$('prProj').innerHTML=d.projects.map(p=>`<option>${esc(p.slug)}</option>`).join('');
-try{const h=await fetch('/api/history?limit=20').then(J);
-$('pHist').innerHTML=h.runs.map(r=>`<tr><td>${esc(r.project)}</td><td>${esc(r.file)}</td><td>${esc(r.provider)}/${esc(r.model)}</td><td>${esc(r.status)}${r.error?' — '+esc(r.error.slice(0,80)):''}</td><td>${esc(r.started_at||'')}</td></tr>`).join('')||'<tr><td colspan="5">Chưa có lượt chạy.</td></tr>';}catch(e){}}
+$('prProj').innerHTML=d.projects.map(p=>`<option>${esc(p.slug)}</option>`).join('');}
 function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
 function goWS(eslug){const slug=decodeURIComponent(eslug);document.querySelector('[data-v=workspace]').click();$('wProj').value=slug;listFiles();}
 async function delProject(eslug){const slug=decodeURIComponent(eslug);

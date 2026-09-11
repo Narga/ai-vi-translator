@@ -1,7 +1,18 @@
 # LỘ TRÌNH PHÁT TRIỂN TƯƠNG LAI (FUTURE ROADMAP)
 > **Tài liệu**: Lưu trữ các tính năng nâng cao được dời lại từ Phase 1 & Phase 2 nhằm giữ cho lõi gửi–nhận của dự án luôn tinh gọn, nhẹ và không phát sinh lỗi.  
 > **Địa chỉ**: `docs/ROADMAP.md`
-> **Phiên bản**: v3.2.0 (09/09/2026) — Phase 5 released (plugin convert/epub/splitmerge + trang Công cụ; chi tiết `CHANGELOG.md`); backlog chuẩn ở `docs/16_NEXT_PHASES.md`; Phase 6 (`docs/21_PHASE_6_UI_POLISH_PROPOSAL.md`).
+> **Phiên bản**: v3.3.0 (11/09/2026) — Portable Project Package released (`project.json` SSOT + export/import/archive/kho; chi tiết `CHANGELOG.md`); backlog chuẩn ở `docs/16_NEXT_PHASES.md`; Phase 6 (`docs/21_PHASE_6_UI_POLISH_PROPOSAL.md`).
+
+---
+
+## 12. HOÀN THÀNH v3.3.0 — PORTABLE PROJECT PACKAGE (hồ sơ `docs/22_*`)
+
+- [x] `project.json` manifest cốt lõi (ghi trước DB, đọc ưu tiên trước DB, validate khoan dung)
+- [x] `require_project_dir()` cho luồng đọc (hết project ma); `POST .../reindex` quét lại files rows
+- [x] Export/import portable (cancel/rename/replace), archive auto-unique, kho xem/tải/khôi phục/xóa (restore = import)
+- [x] Boot migration manifest thiếu + dọn DB rows mồ côi; bảng Lịch sử chạy gỡ khỏi trang Dự Án
+- [x] Sửa Corrupted Content khi tải file tên tiếng Việt (RFC 6266); dialog Kho 75% màn hình
+- [ ] **Việc cần làm tiếp (test tay)**: vòng export→import và archive→restore trên file thật + project 50–100MB (`docs/22_*` DoD)
 
 ---
 

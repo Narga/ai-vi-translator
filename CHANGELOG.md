@@ -6,12 +6,17 @@ Mọi thay đổi đáng chú ý của dự án được ghi tại đây, theo
 
 ## [Unreleased]
 
-### Added — Portable Project Package (`docs/22_*`)
+## [3.3.0] - 2026-09-11 — Portable Project Package
+
+### Added
 - `project.json` là manifest cốt lõi mỗi project (SSOT): ghi manifest trước DB ở create/update/import/restore, đọc ưu tiên trước DB ở list/info.
 - `require_project_dir()` cho luồng đọc (hết project ma); `POST .../reindex` quét lại files rows (cặp đủ/done, chỉ-sources/new, chỉ-results/done, binary skip).
 - Export/import portable (`GET .../export`, `POST .../import` cancel/rename/replace), archive auto-unique, kho xem/tải/khôi phục/xóa (restore = import).
 - Sửa Corrupted Content khi tải file tên tiếng Việt: `Content-Disposition` theo RFC 6266 (filename ASCII đề dấu + `filename*` UTF-8); dialog Kho 75% màn hình, căn giữa.
 - Boot migration manifest thiếu + dọn DB rows mồ côi; legacy `_migrate_translated` không chạy ở luồng đọc nữa.
+
+### Removed
+- Bảng Lịch sử chạy ở trang Dự Án (endpoint `GET /api/history` + `log_run` giữ nguyên cho debug).
 
 ## [3.2.0] - 2026-09-09 — Phase 5 (Plugin công cụ)
 

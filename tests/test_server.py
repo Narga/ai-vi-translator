@@ -60,7 +60,7 @@ def call(base, method, path, body=None, raw=None):
 def test_health(app):
     s, b = call(app, "GET", "/api/health")
     d = json.loads(b)
-    assert s == 200 and d["ok"] is True and d["version"] == "3.2.0"  # lệch version = server cũ
+    assert s == 200 and d["ok"] is True and d["version"] == "3.3.0"  # lệch version = server cũ
     assert "started_at" in d  # đổi sau restart -> phát hiện tiến trình cũ
 
 

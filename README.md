@@ -48,7 +48,7 @@ Mọi lượt chạy được log vào `workspace/app.db`.
 python main.py   # mở http://127.0.0.1:8000 (WebUI backend trong cùng file)
 ```
 
-5 trang: Dự Án (cards, tiến độ, lưu trữ, lịch sử) → Biên Dịch 3 cột (file sources/results theo tab, dual editor, tìm/thay regex 1 file + tất cả file, gộp/tuần tự, hủy, tiến độ) →
+5 trang: Dự Án (cards, tiến độ, nhập/xuất/lưu trữ/kho) → Biên Dịch 3 cột (file sources/results theo tab, dual editor, tìm/thay regex 1 file + tất cả file, gộp/tuần tự, hủy, tiến độ) →
 Prompt (đổi tên/xóa/backup vào dự án) → 🧰 Công Cụ (chuyển đổi txt/md/html, chia/gộp file, đóng EPUB, bật/tắt plugin) → Cấu Hình. Một phiên dịch tại một thời điểm, stream từng chunk qua SSE, atomic write bảo vệ output.
 
 ## Cấu trúc
