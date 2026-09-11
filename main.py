@@ -53,7 +53,10 @@ def _restart_args() -> list:
 
 def _glossary_for_chunk(slug: str, chunk: str) -> str:
     """Lọc assets/glossary.txt chỉ lấy dòng có từ gốc xuất hiện trong chunk."""
-    gfile = SafeFileHandler().get_project_dir(slug) / "assets" / "glossary.txt"
+    try:
+        gfile = SafeFileHandler().require_project_dir(slug) / "assets" / "glossary.txt"
+    except (ValueError, FileNotFoundError):
+        return ""
     if not gfile.exists():
         return ""
     hits = []
@@ -330,7 +333,7 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 if pid not in load_plugins():
                     return self._err("Plugin không tồn tại hoặc đang tắt", 404)
-                pdir = fh.get_project_dir(slug)  # ValueError slug xấu → 400
+                pdir = fh.require_project_dir(slug)  # ValueError slug xấu → 400
                 clean = guard_name(fname)
                 if "." not in clean or clean.rsplit(".", 1)[-1].lower() not in ("epub", "zip"):
                     return self._err("Chỉ tải file .epub/.zip do plugin sinh ra")
@@ -339,6 +342,8 @@ class Handler(BaseHTTPRequestHandler):
                 if not target.is_file():
                     return self._err("File không tồn tại", 404)
                 return self._send_file(target, clean)
+            except FileNotFoundError as e:
+                return self._err(str(e), 404)
             except ValueError as e:
                 return self._err(str(e))
 
@@ -443,7 +448,9 @@ class Handler(BaseHTTPRequestHandler):
         if u.path.startswith("/api/projects/") and u.path.endswith("/info"):
             slug = urllib.parse.unquote(u.path[len("/api/projects/"):-len("/info")].strip("/"))
             try:
-                SafeFileHandler().get_project_dir(slug)
+                SafeFileHandler().require_project_dir(slug)
+            except FileNotFoundError as e:
+                return self._err(str(e), 404)
             except ValueError as e:
                 return self._err(str(e))
             con = get_db()
@@ -458,12 +465,14 @@ class Handler(BaseHTTPRequestHandler):
         if u.path.startswith("/api/projects/") and u.path.endswith("/files"):
             slug = urllib.parse.unquote(u.path[len("/api/projects/"):-len("/files")].strip("/"))
             try:
-                src = fh.get_project_dir(slug) / "sources"
-                out = fh.get_project_dir(slug) / "results"
+                src = fh.require_project_dir(slug) / "sources"
+                out = fh.require_project_dir(slug) / "results"
                 return self._json({
                     "sources": sorted(f.name for f in src.iterdir() if f.is_file()),
                     "results": sorted(f.name for f in out.iterdir() if f.is_file()),
                 })
+            except FileNotFoundError as e:
+                return self._err(str(e), 404)
             except ValueError as e:
                 return self._err(str(e))
 
@@ -573,7 +582,7 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 fh = SafeFileHandler()
                 slug = (data.get("project") or "").strip()
-                pdir = fh.get_project_dir(slug)
+                pdir = fh.require_project_dir(slug)
                 con = get_db()  # enrich meta cho plugin (§14.P1); thiếu row → ""
                 row = con.execute("SELECT title, author FROM projects WHERE slug=?",
                                   (slug,)).fetchone()
@@ -584,6 +593,8 @@ class Handler(BaseHTTPRequestHandler):
                        "project_title": (row[0] or "") if row else "",
                        "project_author": (row[1] or "") if row else ""}
                 return self._json(fn(ctx, data))
+            except FileNotFoundError as e:
+                return self._err(str(e), 404)
             except ValueError as e:
                 return self._err(str(e))
             except Exception as e:  # lỗi lạ (OSError/disk…) → 500, không treo
@@ -836,7 +847,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._err(f"Regex lỗi: {e}")
             try:
                 from core.fileops import read_text_strict
-                target = SafeFileHandler().get_project_dir(slug) / side
+                target = SafeFileHandler().require_project_dir(slug) / side
                 out, skipped, errors, total = {}, [], {}, 0
                 for f in sorted(target.iterdir()):
                     if not f.is_file():
@@ -858,6 +869,8 @@ class Handler(BaseHTTPRequestHandler):
                     total += n
                 return self._json({"files": out, "skipped": skipped,
                                    "errors": errors, "total": total})
+            except FileNotFoundError as e:
+                return self._err(str(e), 404)
             except ValueError as e:
                 return self._err(str(e))
 
@@ -878,6 +891,8 @@ class Handler(BaseHTTPRequestHandler):
                              len(data.get("content", "")),
                              0, "done" if side == "results" else "new")
                 return self._json({"path": f"{side}/{data['file']}"})
+            except FileNotFoundError as e:
+                return self._err(str(e), 404)
             except (ValueError, KeyError) as e:
                 return self._err(str(e))
 
@@ -952,7 +967,9 @@ class Handler(BaseHTTPRequestHandler):
             if data is None:
                 return self._err("JSON không hợp lệ")
             try:
-                SafeFileHandler().get_project_dir(slug)
+                SafeFileHandler().require_project_dir(slug)
+            except FileNotFoundError as e:
+                return self._err(str(e), 404)
             except ValueError as e:
                 return self._err(str(e))
             con = get_db()

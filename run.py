@@ -84,7 +84,7 @@ async def main(argv=None) -> int:
         try:
             input_path = handler.get_source_path(args.project, args.file)
             output_path = handler.get_output_path(args.project, args.file)
-        except ValueError as e:
+        except (ValueError, FileNotFoundError) as e:
             print(f"❌ LỖI ĐƯỜNG DẪN: {e}")
             return 1
     elif args.input and args.output:

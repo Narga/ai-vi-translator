@@ -37,6 +37,14 @@ class SafeFileHandler:
         self._migrate_translated(p)  # legacy translated/ -> results/
         return p
 
+    def require_project_dir(self, slug: str) -> Path:
+        """Đọc/sửa/xóa: validate + tồn tại, KHÔNG mkdir (khác get_project_dir)."""
+        clean = self._sanitize_name(slug)
+        pdir = self._validate_path(self.base_dir / "projects" / clean)
+        if not pdir.is_dir():
+            raise FileNotFoundError(f"Không tìm thấy dự án: {slug}")
+        return pdir
+
     def get_side_dir(self, slug: str, side: str) -> Path:
         """Thư mục sources|results của project (validate cả slug lẫn side)."""
         if side not in ("sources", "results"):
@@ -60,11 +68,11 @@ class SafeFileHandler:
 
     def get_source_path(self, slug: str, filename: str) -> Path:
         clean_file = self._sanitize_name(filename)
-        return self._validate_path(self.get_project_dir(slug) / "sources" / clean_file)
+        return self._validate_path(self.require_project_dir(slug) / "sources" / clean_file)
 
     def get_output_path(self, slug: str, filename: str) -> Path:
         clean_file = self._sanitize_name(filename)
-        return self._validate_path(self.get_project_dir(slug) / "results" / clean_file)
+        return self._validate_path(self.require_project_dir(slug) / "results" / clean_file)
 
     def read_source(self, slug: str, filename: str) -> str:
         file_path = self.get_source_path(slug, filename)
@@ -73,7 +81,9 @@ class SafeFileHandler:
         return file_path.read_text(encoding="utf-8", errors="replace")
 
     def save_output(self, slug: str, filename: str, content: str):
-        out_path = self.get_output_path(slug, filename)
+        clean_file = self._sanitize_name(filename)
+        out_path = self._validate_path(self.require_project_dir(slug) / "results" / clean_file)
+        out_path.parent.mkdir(parents=True, exist_ok=True)  # luồng ghi tự lo parent
         atomic_write_text(out_path, content)
 
     def delete_file(self, slug: str, filename: str) -> None:
