@@ -13,7 +13,8 @@ Mọi thay đổi đáng chú ý của dự án được ghi tại đây, theo
 - Đặc tả thiết kế giao diện & Style Guide chuẩn (`docs/23_UI_STYLE_GUIDE.md`): quy chuẩn zero-animation, tokens, typography, component controls 34px và checklist áp dụng.
 
 ### Changed
-- Thiết kế lại toàn diện giao diện trang Biên dịch theo phong cách hiện đại, tối giản, dứt khoát, zero-animation, thuần vanilla CSS; chuẩn hóa chiều cao controls 34px, bảng màu Slate trung tính, segmented-control tabs cho Tập tin, nâng cao độ tương phản và thẩm mỹ dual editor.
+- Thiết kế lại toàn diện giao diện toàn bộ ứng dụng (Cấu hình AI, Biên dịch, Dự án, Công cụ, Prompt, Nhật ký, Tài liệu) theo chuẩn `docs/23_UI_STYLE_GUIDE.md`: tối giản, sắc nét, zero-animation, thuần vanilla CSS.
+- Nâng cấp đặc biệt trang Cấu hình AI: đồng bộ chiều cao controls 34px, panel thêm provider hiện đại, textarea API keys monospace, thanh thông số model (#mInfo) dạng chip dashboard, danh sách plugin trực quan.
 - Chân Sidebar (`#sideFoot`): chuyển dòng thông tin server/phiên bản (`#srvInfo`, vd: `3.4.0 · từ 15:42:02`) xuống dưới nút Khởi động lại server và căn giữa cân xứng.
 - Prompt mở ngay khi chọn dropdown (bỏ nút Mở) + hỏi lưu khi editor bẩn.
 - Dropdown Biên dịch/Prompt hiện title thay vì slug (value vẫn là slug).
