@@ -10,8 +10,11 @@ Mọi thay đổi đáng chú ý của dự án được ghi tại đây, theo
 - `workspace/logs.db` riêng (1 bảng `events`, cap 1000 dòng, xóa+VACUUM): log tool khi kết thúc action.
 - View Nhật Ký riêng trên Sidebar: gộp tool+AI, hiện tất cả, sort chung, khung scroll, lọc client kind/status/từ khóa/ngày, nút Copy từng dòng, xóa log Tool (lịch sử AI giữ lại).
 - Khối thông tin 2 biến prompt thật (`{{source_text}}`, `{{glossary_terms}}`) dưới editor Prompt.
+- Đặc tả thiết kế giao diện & Style Guide chuẩn (`docs/23_UI_STYLE_GUIDE.md`): quy chuẩn zero-animation, tokens, typography, component controls 34px và checklist áp dụng.
 
 ### Changed
+- Thiết kế lại toàn diện giao diện trang Biên dịch theo phong cách hiện đại, tối giản, dứt khoát, zero-animation, thuần vanilla CSS; chuẩn hóa chiều cao controls 34px, bảng màu Slate trung tính, segmented-control tabs cho Tập tin, nâng cao độ tương phản và thẩm mỹ dual editor.
+- Chân Sidebar (`#sideFoot`): chuyển dòng thông tin server/phiên bản (`#srvInfo`, vd: `3.4.0 · từ 15:42:02`) xuống dưới nút Khởi động lại server và căn giữa cân xứng.
 - Prompt mở ngay khi chọn dropdown (bỏ nút Mở) + hỏi lưu khi editor bẩn.
 - Dropdown Biên dịch/Prompt hiện title thay vì slug (value vẫn là slug).
 - Icon Sidebar sang SVG đơn sắc, gỡ emoji màu; gỡ nút Công cụ thừa trong Biên dịch.
