@@ -150,7 +150,7 @@ def test_tools_wiring_and_safety():
     import re as _re
     html = INDEX_HTML.read_text(encoding="utf-8")
     assert '<button data-v="tools">' in html and 'id="v-tools"' in html  # tab sidebar
-    assert 'id="wToolBtn"' in html and 'onclick="goTools()"' in html  # nút 🧰 vào trang
+    assert 'id="wToolBtn"' not in html  # nút 🧰 trong Biên dịch đã gỡ (vòng 4: sidebar đủ đường vào)
     for i in ("toolCols", "toolFilesWrap", "toolFileList", "toolTabSrc", "toolTabRes",
               "toolSelAll", "toolSelCount", "toolTaskPanel",
               "toolBody", "toolScope", "toolFiles", "toolResult", "toolLog", "plugList"):
@@ -158,7 +158,7 @@ def test_tools_wiring_and_safety():
     assert 'id="toolDlg"' not in html  # dialog đã gỡ, chuyển sang trang riêng
     assert "js/tools.js" in html
     s = _src("tools.js")
-    assert "goTools" in s and "loadToolFiles" in s and "toolTab" in s
+    assert "function goTools" not in s and "loadToolFiles" in s and "toolTab" in s  # hàm chết theo nút đã gỡ
     assert "openToolDlg" not in s and "showModal" not in s and "toolDlgClose" not in s
     assert "renderToolField" in s and "toolLog" in s  # fields generic + log (§17.F2/F5)
     assert "per_file" in s  # gọi 1 POST/file cho action nhiều-file (§17.F5)
@@ -210,3 +210,55 @@ def test_diff_wiring_and_safety():
     assert "diff_linesToChars_" in s and "Diff_Timeout" in s
     assert "<iframe" not in s
     assert 'id="diffWrapBtn"' in html and "diffWrapTog()" in s  # wrap content cạnh chọn cột
+
+
+def test_sidebar_svg_no_color_emoji():
+    import re as _re
+    html = INDEX_HTML.read_text(encoding="utf-8")
+    nav = html.split('<nav id="side">')[1].split('</nav>')[0]
+    assert "<svg" in nav and 'stroke="currentColor"' in nav  # icon SVG đơn sắc, cùng họ icon có sẵn
+    color_emoji = r'[\U0001F300-\U0001FAFF]'
+    assert not _re.search(color_emoji, nav)  # sidebar không emoji màu
+    assert not _re.search(color_emoji, html)  # cả trang không emoji màu
+    assert not _re.search(color_emoji, _all_js())  # toast/tlog/text không emoji màu
+
+
+def test_prompt_open_on_select_with_dirty_check():
+    html = INDEX_HTML.read_text(encoding="utf-8")
+    assert 'id="prList"' in html and 'onclick="loadPrompt()"' not in html  # bỏ nút Mở thừa thao tác
+    s = _src("prompts.js")
+    assert "openPrompt" in s and "_prOrig" in s and "confirm(" in s  # dirty-check: hỏi lưu hay bỏ
+    assert "prList" in open(JS_DIR / "init.js").read()  # hook onchange dropdown
+
+
+def test_project_dropdown_shows_title():
+    s = _src("projects.js")
+    assert "p.title||p.slug" in s  # dropdown hiện title (đổi tên là thấy ngay), value vẫn là slug
+    assert "options" in s  # giữ lựa chọn đang mở khi rebuild sau đổi tên
+
+
+def test_prompt_placeholder_info():
+    html = INDEX_HTML.read_text(encoding="utf-8")
+    assert "{{source_text}}" in html and "{{glossary_terms}}" in html  # khối thông tin dưới editor
+    assert "assets/glossary.txt" in html  # nguồn thuật ngữ thật (main.py:_glossary_for_chunk)
+    assert "translation_guidelines" not in html and "project_summary" not in html  # không bịa biến không tồn tại
+
+
+def test_history_ids_and_safe_render():
+    html = INDEX_HTML.read_text(encoding="utf-8")
+    assert '<button data-v="logs">' in html and 'id="v-logs"' in html  # view Sidebar riêng, trên Tài liệu
+    for i in ("histKind", "histStatus", "histQ", "histDay", "histBtn", "histRows",
+              "histMsg", "histClear7", "histClearAll", "histWrap"):
+        assert f'id="{i}"' in html  # luật dangling-ref: $() nào cũng phải có trong HTML
+    assert html.index('id="histRows"') > html.index('id="v-logs"')  # card nằm trong view logs, không còn ở Dự Án
+    assert "js/history.js" in html  # load trước init.js
+    s = _src("history.js")
+    assert ".textContent" in s and "innerHTML" not in s.replace("box.innerHTML = ''", "")
+    assert "navigator.clipboard" in s and "execCommand('copy')" in s  # fallback copy
+    assert ".sort(" in s  # sort chung runs+events theo ts, không render runs trước
+    assert "slice(0, 200)" not in s and "slice(0, 20)" not in s  # hiện TẤT CẢ dòng đã tải (chỉ còn slice(0, 80) cắt chuỗi error)
+    assert "limit=1000" in s and "lịch sử gần đây" in s  # phạm vi nói rõ, không giả vờ full-search
+    assert 'value="cancelled"' not in html  # tool không sinh cancelled → không có option riêng
+    assert "wProj" not in s  # không lọc project tự động (vòng 4: nguyên nhân vụ "11 dòng")
+    css = open(REPO / "web" / "css" / "app.css").read()
+    assert "#histWrap{overflow:auto" in css  # khung scroll vừa màn hình

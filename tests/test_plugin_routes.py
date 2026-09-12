@@ -20,6 +20,11 @@ def app(tmp_path, monkeypatch):
     import core.app_db as app_db_mod
     monkeypatch.setattr(app_db_mod, "get_db", lambda db_path=None: real_get_db(tmp_path / "app.db"))
     monkeypatch.setattr(server, "log_run", lambda *a, **k: None)
+    import core.log_db as logdb
+    _tmpdb = tmp_path / "logs.db"  # POST plugin nào cũng ghi log → dồn về db tạm, không chạm workspace thật
+    monkeypatch.setattr(server, "log_event", lambda *a, **k: logdb.log_event(*a, **{**k, "db_path": _tmpdb}))
+    monkeypatch.setattr(server, "query_events", lambda **k: logdb.query_events(**{**k, "db_path": _tmpdb}))
+    monkeypatch.setattr(server, "clear_events", lambda **k: logdb.clear_events(**{**k, "db_path": _tmpdb}))
     import plugins
     monkeypatch.setattr(plugins, "_CONFIG", tmp_path / "plugins.json")
     srv = ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
@@ -157,6 +162,22 @@ def test_epub_build_download_traversal(app):
     assert call(app, "GET",
                 f"/api/plugins/epub/download?project=Sach&file={fname}")[0] == 404
     call(app, "PUT", "/api/plugins/epub", {"enabled": True})
+
+
+def test_plugin_action_logged_and_cleared(app):
+    # fixture đã dồn log_db về tmp logs.db — test này chỉ assert hành vi API
+    setup_proj(app)
+    s, _, b = call(app, "POST", "/api/plugins/splitmerge/split",
+                   {"project": "Sach", "files": ["c1.md"],
+                    "side": "results", "max_chars": 5})
+    assert s == 200
+    s, _, b = call(app, "GET", "/api/history?limit=5")
+    d = json.loads(b)
+    assert s == 200 and any("splitmerge/split" in e["label"] for e in d["events"])
+    assert d["events"][0]["project"] == "Sach"
+    s, _, b = call(app, "DELETE", "/api/history", {"all": True})
+    assert json.loads(b)["deleted_count"] >= 1
+    assert json.loads(call(app, "GET", "/api/history?limit=5")[2])["events"] == []
 
 
 def test_download_filename_quoted(app, tmp_path):

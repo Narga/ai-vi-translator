@@ -115,14 +115,14 @@ $('wProg').textContent=`chunk ${j.i}/${j.n} · attempt ${j.attempt} · key ${j.k
 const res0=await readSSE(r,{
 onChunk:j=>{lastSSE[j.i-1]=j.text;$('tOut').textContent=lastSSE.filter(Boolean).join('\n\n');$('wMsg').textContent=`⏳ chunk ${j.i}/${j.n} xong`;},
 onProgress:j=>{window._progLast=j;progPaint();},
-onDone:d=>{clearInterval(window._progT);setRunning(false);$('wMsg').textContent='🎉 Xong! Bấm Lưu Vào File.';tlog(`Xong ${_wsSrc} — bấm Lưu để ghi results/.`,'ok');
+onDone:d=>{clearInterval(window._progT);setRunning(false);$('wMsg').textContent='Xong! Bấm Lưu Vào File.';tlog(`Xong ${_wsSrc} — bấm Lưu để ghi results/.`,'ok');
 const w=(d&&d.warnings||[]).filter(x=>x.warnings&&x.warnings.length);
-if(w.length){const t=`⚠️ Cảnh báo output: ${w.map(x=>`chunk ${x.i} (${x.warnings.join(',')})`).join('; ')} — chỉ cảnh báo, không tự sửa.`;
+if(w.length){const t=`Cảnh báo output: ${w.map(x=>`chunk ${x.i} (${x.warnings.join(',')})`).join('; ')} — chỉ cảnh báo, không tự sửa.`;
 $('wMsg').innerHTML+='<br><span class=err>'+esc(t)+'</span>';tlog(t,'err');}},
 onError:j=>{clearInterval(window._progT);setRunning(false);
 if(j.cancelled){$('wMsg').textContent='⏹ Đã hủy — không ghi output dở.';tlog('Đã hủy phiên (nháp giữ trên editor).');}
 else {$('wMsg').innerHTML='<span class=err>'+esc(j.error)+'</span>';tlog(`LỖI: ${j.error}`,'err');}}});}
-function copyTl(){navigator.clipboard.writeText($('tOut').textContent);$('wMsg').textContent='📋 Đã copy.'}
+function copyTl(){navigator.clipboard.writeText($('tOut').textContent);$('wMsg').textContent='Đã copy.'}
 // terminal log hệ thống (ô đen dưới editor)
 function tlog(msg,cls){const t=$('wTerm');if(!t)return;
 const d=document.createElement('div');if(cls)d.className=cls;
@@ -141,7 +141,7 @@ window._sendTotal=total;window._sendMax=max;
 $('sendCount').textContent=`${fs.length} file`;
 $('sendInfo').textContent=`${fs.join(', ')} — ${total.toLocaleString()} ký tự, ~${est} chunk.`
 +` Provider: ${$('wProv').selectedOptions[0].textContent}, model: ${curModel()||'(chưa chọn)'}, prompt: ${$('wPrompt').value}.`
-+(est>2?' ⚠️ Quá 2 chunk dễ giảm chất lượng.':'');
++(est>2?' Quá 2 chunk dễ giảm chất lượng.':'');
 const mMerge=document.querySelector('input[name=sendMode][value=merge]');
 const mSeq=document.querySelector('input[name=sendMode][value=seq]');
 if(fs.length<2){mMerge.disabled=true;mSeq.checked=true;
@@ -155,7 +155,7 @@ if(mode==='merge')wsMergeTranslate(fs,true);else wsBulkTranslate(fs,true);}
 async function saveSide(paneId,side){const f=side==='sources'?_wsSrc:_wsRes;if(!f){toast('Chưa mở file '+(side==='sources'?'nguồn':'kết quả')+'.',true);return;}
 await fetch('/api/save',{method:'POST',headers:{'Content-Type':'application/json'},
 body:JSON.stringify({project:wsProj(),file:f,side,content:$(paneId).textContent})}).then(J);
-$('wMsg').textContent=`💾 Đã lưu ${side}/`+f+'.';tlog(`Đã lưu ${side}/${f} (ghi đè chủ đích).`,'ok');listFiles();}
+$('wMsg').textContent=`Đã lưu ${side}/`+f+'.';tlog(`Đã lưu ${side}/${f} (ghi đè chủ đích).`,'ok');listFiles();}
 function saveSrc(){saveSide('tSrc','sources')}function saveRes(){saveSide('tOut','results')}
 function retryTl(){startTl()}function clearTl(){$('tOut').textContent='';startTl()}
 async function cancelTl(){if(!confirm('Hủy phiên dịch đang chạy? Output dở không được ghi.'))return;
@@ -177,10 +177,10 @@ const failed=[];
 try{const pv=await fetch('/api/settings/providers').then(J);
 const pi=(pv.providers||[]).find(x=>x.id===prov);
 const nk=pi?((pi.api_keys||[]).length||(pi.api_key?1:0)):0;
-tlog(`🔑 ${nk} API key · ${prov}/${model||'(mặc định)'} · prompt ${prompt}`+(extra.length?` +${extra.length} bổ sung`:'')+`.`);
+tlog(`${nk} API key · ${prov}/${model||'(mặc định)'} · prompt ${prompt}`+(extra.length?` +${extra.length} bổ sung`:'')+`.`);
 }catch(e){}
 for(const f of fs){try{const c=await fetch(`/api/chunks?project=${encodeURIComponent(p)}&file=${encodeURIComponent(f)}`).then(J);
-tlog(`📄 ${f}: ${(c.chunks.reduce((a,x)=>a+x.chars,0)).toLocaleString()} ký tự (~${c.chunks.length} chunk).`);}catch(e){}}
+tlog(`${f}: ${(c.chunks.reduce((a,x)=>a+x.chars,0)).toLocaleString()} ký tự (~${c.chunks.length} chunk).`);}catch(e){}}
 clearInterval(window._progT);window._progT0=Date.now();window._progLast=null;
 window._progT=setInterval(()=>{if(window._progLast)progPaint();},1000);
 const doneOk=[];
@@ -194,7 +194,7 @@ body:JSON.stringify({project:p,file:f,provider_id:prov,model,prompt,extra_prompt
 $('wBulkMsg').innerHTML='<span class=err>Dừng ở '+esc(f)+': '+esc(j.error)+'</span>';tlog(`LỖI ở ${f}: ${j.error}`,'err');clearInterval(window._progT);setRunning(false);return;}
 const textsB=[];
 const resB=await readSSE(r,{onChunk:j=>{textsB[j.i-1]=j.text;
-tlog(`✅ chunk ${j.i}/${j.n} xong (${f}).`);},
+tlog(`chunk ${j.i}/${j.n} xong (${f}).`);},
 onProgress:j=>{window._progLast=j;progPaint();}});
     if(resB.error){const ce=resB.error.cancelled?'Đã hủy':resB.error.error||resB.error;
     if(batchOnFileError(skipErr,!!resB.error.cancelled)==='skip'){failed.push(f);tlog(`Bỏ qua ${f}: ${ce}`,'err');continue;}
@@ -202,9 +202,9 @@ $('wBulkMsg').innerHTML='<span class=err>Dừng ở '+esc(f)+': '+esc(ce)+'</spa
 await fetch('/api/save',{method:'POST',headers:{'Content-Type':'application/json'},
 body:JSON.stringify({project:p,file:f,content:textsB.filter(Boolean).join('\n\n')})}).then(J);
 doneOk.push(f);
-tlog(`💾 ${f} → results/ (${textsB.filter(Boolean).length} chunk).`);}
+tlog(`${f} → results/ (${textsB.filter(Boolean).length} chunk).`);}
 clearInterval(window._progT);
-$('wBulkMsg').textContent=`🎉 Xong ${fs.length-failed.length}/${fs.length} file.`+(failed.length?` Bỏ qua: ${failed.join(', ')}.`:'');
+$('wBulkMsg').textContent=`Xong ${fs.length-failed.length}/${fs.length} file.`+(failed.length?` Bỏ qua: ${failed.join(', ')}.`:'');
 tlog(`Hoàn tất tuần tự (${failed.length?`bỏ qua ${failed.join(', ')}`:'đủ'}).`);
 setRunning(false);listFiles();
 if(doneOk.length){await wsOpen(encodeURIComponent(doneOk[doneOk.length-1]));
@@ -220,13 +220,13 @@ setRunning(true);
 try{const pv=await fetch('/api/settings/providers').then(J);
 const pi=(pv.providers||[]).find(x=>x.id===prov);
 const nk=pi?((pi.api_keys||[]).length||(pi.api_key?1:0)):0;
-tlog(`🔑 ${nk} API key · ${prov}/${model||'(mặc định)'} · prompt ${prompt}`+(extra.length?` +${extra.length} bổ sung`:'')+`.`);
+tlog(`${nk} API key · ${prov}/${model||'(mặc định)'} · prompt ${prompt}`+(extra.length?` +${extra.length} bổ sung`:'')+`.`);
 }catch(e){}
 let mTotal=0;for(const f of fs){try{const d=await fetch(`/api/projects/${encodeURIComponent(p)}/file?filename=${encodeURIComponent(f)}&side=sources`).then(J);
-mTotal+=d.content.length;tlog(`📄 ${f}: ${d.content.length.toLocaleString()} ký tự.`);}catch(e){}}
+mTotal+=d.content.length;tlog(`${f}: ${d.content.length.toLocaleString()} ký tự.`);}catch(e){}}
 try{const c=await fetch('/api/settings').then(J);
 const mx=+c.max_chunk_chars||window._sendMax||16000;
-tlog(`🧩 Gộp ${fs.length} file, tổng ~${mTotal.toLocaleString()} ký tự (~${Math.max(1,Math.ceil(mTotal/mx))} chunk, ngưỡng ${mx.toLocaleString()}).`);}catch(e){
+tlog(`Gộp ${fs.length} file, tổng ~${mTotal.toLocaleString()} ký tự (~${Math.max(1,Math.ceil(mTotal/mx))} chunk, ngưỡng ${mx.toLocaleString()}).`);}catch(e){
 tlog(`Bắt đầu gộp ${fs.length} file: ${fs.join(', ')}`);}
 clearInterval(window._progT);window._progT0=Date.now();window._progLast=null;
 window._progT=setInterval(()=>{if(window._progLast)progPaint();},1000);
@@ -242,10 +242,10 @@ onProgress:j=>{window._progLast=j;progPaint();}});
 if(resM.error){const ce=resM.error.cancelled?'Đã hủy':(resM.error.error||resM.error);
 $('wBulkMsg').innerHTML='<span class=err>'+esc(ce)+'</span>';tlog(`Dừng gộp: ${ce}`,'err');clearInterval(window._progT);setRunning(false);return;}
 const saved=resM.done&&resM.done.files?resM.done.files:[];
-$('wBulkMsg').textContent=`🎉 Gộp xong → results/: ${saved.map(x=>x.file).join(', ')||fs.join(', ')}.`;
+$('wBulkMsg').textContent=`Gộp xong → results/: ${saved.map(x=>x.file).join(', ')||fs.join(', ')}.`;
 tlog(`Hoàn tất gộp: ${saved.map(x=>`${x.file} (${x.chars} ký tự)`).join(', ')}.`);
 const mw=saved.filter(x=>x.warnings&&x.warnings.length);
-if(mw.length)tlog(`⚠️ Cảnh báo: ${mw.map(x=>`${x.file} (${x.warnings.join(',')})`).join('; ')}.`,'err');
+if(mw.length)tlog(`Cảnh báo: ${mw.map(x=>`${x.file} (${x.warnings.join(',')})`).join('; ')}.`,'err');
 if(saved.length){_wsSrc=null;_wsRes=saved[0].file;
 try{const d=await fetch(`/api/projects/${encodeURIComponent(p)}/file?filename=${encodeURIComponent(saved[0].file)}&side=results`).then(J);
 $('tOut').textContent=d.content;}catch(e){}}

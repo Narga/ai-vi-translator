@@ -33,6 +33,7 @@ def app(tmp_path, monkeypatch):
     import core.app_db as app_db_mod
     monkeypatch.setattr(app_db_mod, "get_db", lambda db_path=None: real_get_db(tmp_path / "app.db"))
     monkeypatch.setattr(server, "log_run", lambda *a, **k: None)
+    monkeypatch.setattr(server, "clear_events", lambda *a, **k: 0)  # _delete_project_rows không chạm logs.db thật
     monkeypatch.setattr(server, "build_client", FakeClient)
     monkeypatch.setattr(server, "AIProviderManager", lambda: RealMgr(tmp_path / "pconfig"))
     RealMgr(tmp_path / "pconfig").update_provider_keys_and_model(
@@ -60,7 +61,7 @@ def call(base, method, path, body=None, raw=None):
 def test_health(app):
     s, b = call(app, "GET", "/api/health")
     d = json.loads(b)
-    assert s == 200 and d["ok"] is True and d["version"] == "3.3.0"  # lệch version = server cũ
+    assert s == 200 and d["ok"] is True and d["version"] == "3.4.0"  # lệch version = server cũ
     assert "started_at" in d  # đổi sau restart -> phát hiện tiến trình cũ
 
 
@@ -340,6 +341,29 @@ def test_history(app, tmp_path, monkeypatch):
     assert s == 200 and d["runs"]
     assert d["runs"][0]["project"] == "Kiem_Hiep" and d["runs"][0]["file"] == "ch01.md"
     assert d["runs"][0]["status"] == "ok"
+
+
+def test_project_delete_clears_runs(app, tmp_path, monkeypatch):
+    import main as server
+    from core.app_db import get_db as real_get_db, log_run as real_log_run
+
+    db = tmp_path / "app.db"  # cùng file fixture đang dùng
+    monkeypatch.setattr(server, "log_run",
+                         lambda *a, **k: real_log_run(*a, **{**k, "db_path": db}))
+    _seed(app)
+    s, _ = call(app, "POST", "/api/translate",
+                {"project": "Kiem_Hiep", "file": "ch01.md",
+                 "provider_id": "gemini-default", "prompt": "default_translation.txt"})
+    assert s == 200
+    con = real_get_db(db)
+    assert con.execute("SELECT COUNT(*) FROM runs").fetchone()[0] >= 1
+    con.close()
+    s, _ = call(app, "DELETE", "/api/projects/Kiem_Hiep")
+    assert s == 200
+    con = real_get_db(db)
+    assert con.execute("SELECT COUNT(*) FROM runs").fetchone()[0] == 0
+    assert con.execute("SELECT COUNT(*) FROM files").fetchone()[0] == 0
+    con.close()
 
 
 def test_upload_conflict_and_binary(app):

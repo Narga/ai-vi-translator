@@ -48,19 +48,19 @@ Mọi lượt chạy được log vào `workspace/app.db`.
 python main.py   # mở http://127.0.0.1:8000 (WebUI backend trong cùng file)
 ```
 
-5 trang: Dự Án (cards, tiến độ, nhập/xuất/lưu trữ/kho) → Biên Dịch 3 cột (file sources/results theo tab, dual editor, tìm/thay regex 1 file + tất cả file, gộp/tuần tự, hủy, tiến độ) →
-Prompt (đổi tên/xóa/backup vào dự án) → 🧰 Công Cụ (chuyển đổi txt/md/html, chia/gộp file, đóng EPUB, bật/tắt plugin) → Cấu Hình. Một phiên dịch tại một thời điểm, stream từng chunk qua SSE, atomic write bảo vệ output.
+7 trang: Dự Án (cards, tiến độ, nhập/xuất/lưu trữ/kho) → Biên Dịch (file sources/results theo tab, dual editor, tìm/thay regex, gộp/tuần tự, hủy, tiến độ) →
+Prompt (mở ngay khi chọn, đổi tên/xóa/backup vào dự án, bảng biến placeholder) → Công Cụ (chuyển đổi txt/md/html, chia/gộp file, đóng EPUB, bật/tắt plugin) → Cấu Hình → Nhật Ký (lịch sử tool+AI, lọc, copy, xóa) → Tài Liệu. Một phiên dịch tại một thời điểm, stream từng chunk qua SSE, atomic write bảo vệ output.
 
 ## Cấu trúc
 
 ```text
 core/            chunker, prompt_engine, key_rotator, ai_client (Gemini),
-                 openai_client, file_handler, config, app_db, errors, convert
+                 openai_client, file_handler, config, app_db, log_db, errors, convert
 plugins/         registry + convert/epub/splitmerge (bật/tắt config/plugins.json)
 prompts/         prompt *.txt (thêm file = thêm prompt)
 run.py           CLI Phase 1        main.py  WebUI backend (stdlib http.server)
 web/index.html   UI shell           web/css/   tokens + components
-web/js/          JS theo trang (app/projects/workspace/findreplace/prompts/tools/settings/init)
+web/js/          JS theo trang (app/projects/workspace/findreplace/prompts/tools/history/settings/init)
 web/vendor/      lib vendored khi duyệt (marked, DOMPurify, diff-match-patch)
 workspace/       sources/results/assets + archive/ + app.db (gitignore, riêng tư)
 tests/           pytest (mock, không gọi API thật) + test node .mjs

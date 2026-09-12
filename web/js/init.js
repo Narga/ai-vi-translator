@@ -1,6 +1,12 @@
 listProjects().then(listFiles);loadMeta().then(loadProvDetail);loadPluginToggles();
 // vào tab Công cụ thì nạp lại file + panel (selection trang này độc lập workspace)
 document.querySelector('#side [data-v="tools"]').addEventListener('click', () => { loadToolFiles(); loadToolPanel(); });
+// Nhật ký ở view riêng: chỉ nạp khi mở tab (vòng 4), không nạp kèm boot
+document.querySelector('#side [data-v="logs"]').addEventListener('click', loadHistory);
+$('prList').onchange = openPrompt;  // chọn dropdown là mở ngay (vòng 5), dirty-check trong openPrompt
+$('histBtn').onclick = loadHistory;
+$('histClear7').onclick = () => histClear(false);
+$('histClearAll').onclick = () => histClear(true);
 $('wProj').onchange=()=>{_wsSrc=null;_wsRes=null;_sel.clear();_toolSel.clear();
 Object.assign(_flt,{sortBy:'name',sortOrder:'asc',keyword:''});
 const kw=$('fltKw');if(kw)kw.value='';listFiles();loadToolFiles();};

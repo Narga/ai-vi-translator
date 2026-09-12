@@ -41,6 +41,7 @@ FILE & CẤU HÌNH (LOCAL)
   ├── Đường dẫn tính tương đối theo thư mục chứa dự án (PROJECT_ROOT)
   ├── config.json mỏng (kèm danh sách models) & keys.json nhạy cảm (nằm trong .gitignore)
   ├── workspace/app.db (SQLite stdlib): index dự án/file + log runs, KHÔNG checkpoint nội dung
+  ├── workspace/logs.db (SQLite stdlib): 1 bảng events, log tool khi kết thúc action, xóa+VACUUM, KHÔNG checkpoint nội dung
   └── Toàn bộ thư mục workspace/ KHÔNG track với Git (bảo đảm riêng tư tuyệt đối)
 ```
 

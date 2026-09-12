@@ -4,7 +4,21 @@ Mọi thay đổi đáng chú ý của dự án được ghi tại đây, theo
 [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/) và
 [Semantic Versioning](https://semver.org/lang/vi/).
 
-## [Unreleased]
+## [3.4.0] - 2026-09-12 — Nhật ký vận hành + đánh bóng UI
+
+### Added
+- `workspace/logs.db` riêng (1 bảng `events`, cap 1000 dòng, xóa+VACUUM): log tool khi kết thúc action.
+- View Nhật Ký riêng trên Sidebar: gộp tool+AI, hiện tất cả, sort chung, khung scroll, lọc client kind/status/từ khóa/ngày, nút Copy từng dòng, xóa log Tool (lịch sử AI giữ lại).
+- Khối thông tin 2 biến prompt thật (`{{source_text}}`, `{{glossary_terms}}`) dưới editor Prompt.
+
+### Changed
+- Prompt mở ngay khi chọn dropdown (bỏ nút Mở) + hỏi lưu khi editor bẩn.
+- Dropdown Biên dịch/Prompt hiện title thay vì slug (value vẫn là slug).
+- Icon Sidebar sang SVG đơn sắc, gỡ emoji màu; gỡ nút Công cụ thừa trong Biên dịch.
+
+### Fixed
+- Dọn `runs` mồ côi: xóa/archive project và xóa file lẻ kéo theo runs; sync khởi động dọn project mất khỏi đĩa (kèm events theo slug).
+- `config/config.json` (prefs local từng máy) gỡ khỏi git + gitignore — app tự tạo mặc định khi thiếu (`core/config.py:_ensure_files`); spec ngoài `23_*` chuyển về `docs/wip/del_` vì không phải đặc tả chuẩn.
 
 ## [3.3.0] - 2026-09-11 — Portable Project Package
 

@@ -21,6 +21,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from core.app_db import get_db, log_run, file_id as _file_id
+from core.log_db import clear_events, log_event, query_events
 from core.chunker import split_text
 from core.config import AppConfig
 from core.errors import TranslateCancelled
@@ -135,8 +136,14 @@ def ensure_portable_projects(fh=None, con=None):
                             (d.name, now))
         for (s,) in con.execute("SELECT slug FROM projects").fetchall():
             if s not in slugs:
+                con.execute("DELETE FROM runs WHERE file_id IN "
+                            "(SELECT id FROM files WHERE project_slug=?)", (s,))
                 con.execute("DELETE FROM files WHERE project_slug=?", (s,))
                 con.execute("DELETE FROM projects WHERE slug=?", (s,))
+                try:
+                    clear_events(project=s)
+                except Exception:
+                    logger.warning("clear events thất bại cho %s", s, exc_info=True)
         con.commit()
     finally:
         if own:
@@ -176,6 +183,10 @@ def _persist_output(fh: SafeFileHandler, project: str, fname: str, content: str,
 
 def _delete_file_row(project: str, filename: str):
     con = get_db()
+    row = con.execute("SELECT id FROM files WHERE project_slug=? AND filename=?",
+                      (project, filename)).fetchone()
+    if row:
+        con.execute("DELETE FROM runs WHERE file_id=?", (row[0],))
     con.execute("DELETE FROM files WHERE project_slug=? AND filename=?", (project, filename))
     con.commit()
     con.close()
@@ -192,10 +203,25 @@ def _rename_file_row(project: str, old: str, new: str):
 
 def _delete_project_rows(slug: str):
     con = get_db()
+    con.execute("DELETE FROM runs WHERE file_id IN "
+                "(SELECT id FROM files WHERE project_slug=?)", (slug,))
     con.execute("DELETE FROM files WHERE project_slug=?", (slug,))
     con.execute("DELETE FROM projects WHERE slug=?", (slug,))
     con.commit()
     con.close()
+    try:
+        clear_events(project=slug)  # events project này ở logs.db cũng hết ý nghĩa
+    except Exception:
+        logger.warning("clear events thất bại cho %s", slug, exc_info=True)
+
+
+def _event_label(m, files: list) -> str:
+    base = f"{urllib.parse.unquote(m.group(1))}/{urllib.parse.unquote(m.group(2))}"
+    if len(files) == 1:
+        return f"{base}: {files[0]}"
+    if len(files) > 1:
+        return f"{base}: batch({len(files)})"  # chi tiết từng file đã có ở các POST per-file riêng
+    return f"{base}: all"
 
 
 def _build_prompts(project: str, chunks: list, base_tpl: str, extras: list) -> list:
@@ -309,7 +335,7 @@ class Handler(BaseHTTPRequestHandler):
     # database: _upsert/_delete/_rename_file_row, _delete_project_rows
     # HTTP response: _json/_err (không đoán path ở handler, không tự xử conflict riêng)
     # SSE session: _translate_lock + _active_job + _cancel_event, giải phóng ở finally
-    server_version = "ContentTranslator/3.3.0"
+    server_version = "ContentTranslator/3.4.0"
 
     # ---- helpers ----
     def _json(self, obj, status=200):
@@ -414,7 +440,7 @@ class Handler(BaseHTTPRequestHandler):
         fh = SafeFileHandler()
 
         if u.path == "/api/health":
-            return self._json({"ok": True, "version": "3.3.0", "started_at": _STARTED_AT})
+            return self._json({"ok": True, "version": "3.4.0", "started_at": _STARTED_AT})
 
         if u.path == "/api/plugins":
             from plugins import list_status
@@ -444,9 +470,9 @@ class Handler(BaseHTTPRequestHandler):
 
         if u.path == "/api/history":
             try:
-                limit = max(1, min(int(q.get("limit", ["20"])[0]), 100))
+                limit = max(1, min(int(q.get("limit", ["1000"])[0]), 1000))
             except (ValueError, TypeError):
-                limit = 20
+                limit = 1000
             con = get_db()
             rows = con.execute(
                 "SELECT f.project_slug, f.filename, r.provider, r.model,"
@@ -454,10 +480,16 @@ class Handler(BaseHTTPRequestHandler):
                 " FROM runs r LEFT JOIN files f ON r.file_id = f.id"
                 " ORDER BY r.id DESC LIMIT ?", (limit,)).fetchall()
             con.close()
+            try:  # logs.db hỏng/xóa → vẫn trả runs, không 500 cả endpoint
+                events = query_events(limit=limit)
+            except Exception:
+                logger.warning("query events thất bại", exc_info=True)
+                events = []
             return self._json({"runs": [
                 {"project": r[0] or "—", "file": r[1] or "—", "provider": r[2],
                  "model": r[3], "status": r[4], "error": r[5] or "",
-                 "started_at": r[6], "finished_at": r[7]} for r in rows]})
+                 "started_at": r[6], "finished_at": r[7]} for r in rows],
+                "events": events})
 
         if u.path == "/api/docs":
             from core.fileops import ALLOWED_DOC_EXTS
@@ -791,7 +823,21 @@ class Handler(BaseHTTPRequestHandler):
                        "assets": pdir / "assets",
                        "project_title": (row[0] or "") if row else "",
                        "project_author": (row[1] or "") if row else ""}
-                return self._json(fn(ctx, data))
+                try:
+                    res = fn(ctx, data)
+                except Exception as e:
+                    files = data.get("files")
+                    files = files if isinstance(files, list) else []
+                    log_event("tool", _event_label(m, files), "error",
+                              slug, str(e))  # D6: giữ nguyên chuỗi lỗi, không mask
+                    raise  # ném lại để 3 except 404/400/500 bên dưới map status code như cũ
+                files = data.get("files")
+                files = files if isinstance(files, list) else []
+                errs = (res.get("errors") or {}) if isinstance(res, dict) else {}
+                log_event("tool", _event_label(m, files),
+                          "ok" if not errs else "partial", slug,
+                          "" if not errs else str(errs)[:500])
+                return self._json(res)
             except FileNotFoundError as e:
                 return self._err(str(e), 404)
             except ValueError as e:
@@ -1294,6 +1340,25 @@ class Handler(BaseHTTPRequestHandler):
                 return self._err(str(e), 404)
             except ValueError as e:
                 return self._err(str(e))
+
+        if u.path == "/api/history":
+            # Chỉ xóa tool events trong logs.db (D9: runs AI giữ lại, nhãn UI nói rõ).
+            # Ngược với GET (suy thoái lặng lẽ vì history chỉ phụ cho page load),
+            # DELETE là hành động explicit của user → lỗi phải hiện rõ, không nuốt.
+            data = self._body_json() or {}
+            try:
+                if data.get("all") is True:
+                    n = clear_events(all_=True)
+                else:
+                    try:
+                        days = int(data.get("before_days", 7))
+                    except (ValueError, TypeError):
+                        days = 7
+                    n = clear_events(before_days=max(1, days))
+            except Exception as e:  # main.py không import sqlite3: bắt chung, message giữ nguyên nhân gốc
+                logger.warning("xóa events thất bại", exc_info=True)
+                return self._err(f"Xóa log thất bại: {e}", 500)
+            return self._json({"success": True, "deleted_count": n})
 
         if u.path.startswith("/api/projects/"):
             slug = urllib.parse.unquote(u.path[len("/api/projects/"):]).strip("/")

@@ -18,7 +18,7 @@ function renderDocList(files) {
     const mkBtn = f => {
         const b = document.createElement('button');
         b.className = 'doc-item';
-        b.textContent = (f.ext === '.md' ? '📝 ' : f.ext === '.html' ? '🌐 ' : '📄 ') + f.name;
+        b.textContent = f.name;
         b.title = f.path;
         b.onclick = () => loadDoc(f.path, b);
         return b;

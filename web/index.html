@@ -9,12 +9,13 @@
 <body>
 <nav id="side">
 <button id="tog">☰ <span class="lbl">Thu gọn</span></button>
-<button data-v="projects" class="on">📁 <span class="lbl">Dự Án</span></button>
-<button data-v="workspace">✍️ <span class="lbl">Biên Dịch</span></button>
-<button data-v="tools">🧰 <span class="lbl">Công Cụ</span></button>
-<button data-v="prompts">📜 <span class="lbl">Prompt</span></button>
-<button data-v="settings">⚙️ <span class="lbl">Cấu Hình</span></button>
-<button data-v="docs">📚 <span class="lbl">Tài Liệu</span></button>
+<button data-v="projects" class="on"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M1.5 4h5l1.5 2H14.5v6h-13z"/></svg> <span class="lbl">Dự Án</span></button>
+<button data-v="workspace"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M11 2l3 3L5 14H2v-3z"/><path d="M9.5 3.5l3 3"/></svg> <span class="lbl">Biên Dịch</span></button>
+<button data-v="tools"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M10.5 2.5a3 3 0 00-4 4L2 11l3 3 4.5-4.5a3 3 0 004-4L11 8 8.7 7.3 8 5z"/></svg> <span class="lbl">Công Cụ</span></button>
+<button data-v="prompts"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 1.5h8V14.5H4z"/><path d="M6 5h4M6 8h4M6 11h2.5"/></svg> <span class="lbl">Prompt</span></button>
+<button data-v="settings"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M12.6 3.4l-1.4 1.4M4.8 11.2l-1.4 1.4"/></svg> <span class="lbl">Cấu Hình</span></button>
+<button data-v="logs"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 1.5h8V14l-1.3-1-1.4 1-1.3-1-1.3 1-1.4-1L4 14z"/><path d="M6 5h4M6 8h4"/></svg> <span class="lbl">Nhật Ký</span></button>
+<button data-v="docs"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3.5 1.5h7a1.5 1.5 0 011.5 1.5v11.5H5a1.5 1.5 0 01-1.5-1.5z"/><path d="M3.5 13V1.5"/></svg> <span class="lbl">Tài Liệu</span></button>
 <div style="margin-top:auto;padding:12px 16px;font-size:12px;color:#9ca3af">
 <div id="srvInfo" class="lbl">…</div>
 <button onclick="restartSrv()" style="margin-top:6px">↻ <span class="lbl">Khởi động lại server</span></button>
@@ -25,9 +26,9 @@
 <h2>Dự án</h2>
 <p style="color:var(--text-muted)">Quản lý thư mục tài liệu và kết quả xử lý.</p>
 <div class="row"><button class="btn pri" onclick="projDlg.showModal()">+ Tạo dự án</button>
-<button class="btn" onclick="listProjects()">🔄 Làm mới</button>
-<button class="btn" onclick="$('importFile').click()">📥 Nhập project (.zip)</button>
-<button class="btn" onclick="openArch()">📦 Kho lưu trữ</button>
+<button class="btn" onclick="listProjects()">Làm mới</button>
+<button class="btn" onclick="$('importFile').click()">Nhập project (.zip)</button>
+<button class="btn" onclick="openArch()">Kho lưu trữ</button>
 <input type="file" id="importFile" accept=".zip" style="display:none" onchange="importProject(this)"></div>
 <div id="pCards" class="cards"></div>
 <dialog id="projDlg">
@@ -47,7 +48,7 @@
 <button class="btn pri" onclick="saveInfo()">Lưu</button></div>
 </dialog>
 <dialog id="archDlg" aria-labelledby="archTitle">
-<h3 id="archTitle">📦 Kho lưu trữ</h3>
+<h3 id="archTitle">Kho lưu trữ</h3>
 <p id="archMsg" class="f7"></p>
 <p id="archEmpty" class="f7" style="display:none">Kho trống.</p>
 <table id="archTable"><tbody id="archRows"></tbody></table>
@@ -59,7 +60,7 @@
 <span id="wInfoBar"><span id="wExtraEst">Chưa nạp prompt.</span><span id="wFileInfo">Chưa chọn tập tin.</span></span></div>
 <div class="row">
 <select id="wProj"></select>
-<button class="btn" onclick="listFiles()">🔄 Tải danh sách file</button>
+<button class="btn" onclick="listFiles()">Tải danh sách file</button>
 </div>
 <div class="row">
 <span class="lbl-ic" title="Provider"><svg viewBox="0 0 16 16" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="2" width="10" height="5" rx="1"/><rect x="3" y="9" width="10" height="5" rx="1"/><path d="M5.5 4.5h.5M5.5 11.5h.5"/></svg></span> <select id="wProv"></select>
@@ -71,7 +72,7 @@
 <span class="lbl-ic" title="Prompt"><svg viewBox="0 0 16 16" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 3h12v8H7l-3 3v-3H2z"/></svg></span> <select id="wPrompt"></select>
 <span style="position:relative"><button class="btn" id="wExtraBtn" onclick="extraToggle(event)" title="Chọn prompt bổ sung (một hoặc nhiều)">+prompts</button>
 <div id="wExtraPanel" style="display:none"><span id="wExtra"></span></div></span>
-<span id="wActions"><button class="btn" id="wToolBtn" onclick="goTools()" title="Mở trang Công cụ plugin: chuyển đổi, chia/gộp file, đóng EPUB">🧰 Công cụ</button><button class="btn pri" id="wSendBtn" onclick="sendOpen()" title="Gửi file đã chọn cho AI: chọn Gộp-chia-chunk hoặc Tuần tự trong hộp thoại">Gửi AI →</button>
+<span id="wActions"><button class="btn pri" id="wSendBtn" onclick="sendOpen()" title="Gửi file đã chọn cho AI: chọn Gộp-chia-chunk hoặc Tuần tự trong hộp thoại">Gửi AI →</button>
 <button class="icon-btn" onclick="cancelTl()" title="Hủy phiên đang dịch: cắt cả request đang bay, không ghi file, nháp giữ trên editor để copy"><svg viewBox="0 0 16 16" width="16" height="16"><rect x="5" y="5" width="6" height="6" fill="currentColor" stroke="none"/></svg></button>
 <button class="icon-btn" onclick="retryTl()" title="Dịch lại: dịch lại toàn bộ file đang mở từ chunk đầu (không resume), kết quả mới hiện trên editor, bấm Lưu để ghi đè"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M13 8a5 5 0 11-1.6-3.6M13 1v4h-4"/></svg></button>
 <button class="icon-btn" onclick="clearTl()" title="Xóa trắng & dịch lại từ đầu như Dịch lại"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 8a5 5 0 101.6-3.6M3 1v4h4"/></svg></button></span>
@@ -165,7 +166,7 @@
 </dialog>
 </section>
 <section id="v-tools" class="view">
-<h2>🧰 Công cụ plugin</h2>
+<h2>Công cụ plugin</h2>
 <div id="toolCols">
 <div id="toolFilesWrap" class="card">
 <div class="hrow"><h4>Tập tin</h4><span id="toolSelCount" class="f7"></span></div>
@@ -186,15 +187,40 @@
 <section id="v-prompts" class="view">
 <h2>Prompt</h2>
 <div class="card">
-<div class="row"><select id="prList"></select><button class="btn" onclick="loadPrompt()">Mở</button>
+<div class="row"><select id="prList" aria-label="Chọn prompt để mở"></select>
 <input id="prNew" placeholder="ten_moi.txt"><button class="btn" onclick="newPrompt()">+ Tạo</button>
 <button class="btn" onclick="renamePrompt()">Đổi tên</button>
 <button class="btn" onclick="delPrompt()">Xóa</button></div>
 <textarea id="prBody" rows="18" class="textarea"></textarea>
 <div class="row spread"><span><button class="btn pri" onclick="savePrompt()">Lưu Prompt</button>
 <button class="btn" onclick="setDefault()">★ Đặt mặc định</button></span>
-<span><button class="btn" onclick="backupPrompt()">⬇ Lưu vào dự án</button>
+<span><button class="btn" onclick="backupPrompt()">Lưu vào dự án</button>
 <select id="prProj"></select></span></div>
+</div>
+<div class="card"><h4>Biến dùng được trong prompt</h4>
+<p class="f7">Hệ thống chỉ thay thế 2 biến dưới đây, theo từng chunk gửi đi. Biến lạ giữ nguyên văn gửi cho AI.</p>
+<table><tbody>
+<tr><td><code>{{source_text}}</code></td><td>Chunk hiện tại cần dịch (thay thế trực tiếp).</td></tr>
+<tr><td><code>{{glossary_terms}}</code></td><td>Thuật ngữ lọc từ <code>assets/glossary.txt</code> của project (dòng <code>thuật ngữ = nghĩa</code>, bỏ dòng <code>#</code>, chỉ lấy dòng có từ xuất hiện trong chunk).</td></tr>
+</tbody></table>
+<p class="f7">Prompt bổ sung (chọn ở Biên dịch) được ghép nguyên văn ở cuối, không thay biến.</p>
+</div>
+</section>
+<section id="v-logs" class="view">
+<h2>Nhật ký</h2>
+<p style="color:var(--text-muted)">Lịch sử chạy tool + AI (lưu DB, còn sau F5). Hiện tất cả dòng đã lưu — lọc để tìm, xóa tay để dọn.</p>
+<div class="card"><h4>Lịch sử gần đây</h4>
+<div class="row">
+<select id="histKind" aria-label="Loại"><option value="">Tool + AI</option><option value="tool">Tool</option><option value="ai">AI</option></select>
+<select id="histStatus" aria-label="Trạng thái"><option value="">Mọi trạng thái</option><option value="ok">ok</option><option value="partial">partial</option><option value="error">error</option></select>
+<input id="histQ" type="text" placeholder="Tìm project/file/action…" aria-label="Tìm trong lịch sử">
+<input id="histDay" type="date" aria-label="Ngày">
+<button class="btn" id="histBtn" type="button">Lọc</button>
+<button class="btn" id="histClear7" type="button" title="Xóa log tool cũ hơn 7 ngày (lịch sử AI giữ lại)">Xóa log Tool &gt;7 ngày</button>
+<button class="btn" id="histClearAll" type="button" title="Xóa toàn bộ log tool (lịch sử AI giữ lại)">Xóa hết log Tool</button>
+</div>
+<p id="histMsg" class="f7"></p>
+<div id="histWrap"><table><tbody id="histRows"></tbody></table></div>
 </div>
 </section>
 <section id="v-docs" class="view">
@@ -202,7 +228,7 @@
 <p style="color:var(--text-muted)">Đọc tài liệu dự án (chỉ xem source, không render HTML).</p>
 <div style="display:flex;gap:12px;align-items:flex-start">
 <div class="card" style="width:300px;flex-shrink:0">
-<div class="row" id="docFilterRow"><input id="docFilter" class="input" placeholder="🔍 Tìm nhanh…" oninput="filterDocs()">
+<div class="row" id="docFilterRow"><input id="docFilter" class="input" placeholder="Tìm nhanh…" oninput="filterDocs()">
 <button class="btn" onclick="loadDocList()">↻</button></div>
 <nav id="docList"><p style="color:var(--text-muted)">Mở tab để tải…</p></nav>
 </div>
@@ -235,7 +261,7 @@
 <div class="card"><h3>B. Model</h3>
 <div class="row"><select id="sModelSel"></select>
 <input id="sModel" size="35" placeholder="tự nhập custom model…" style="display:none">
-<button class="btn" onclick="refreshModels()">🔄 Lấy danh sách mới</button></div>
+<button class="btn" onclick="refreshModels()">Lấy danh sách mới</button></div>
 <div class="row"><input id="sFilter" placeholder="Lọc tên: deepseek, free…" oninput="renderSettingsModels()">
 <select id="sFilterMode" onchange="renderSettingsModels()"><option value="include">Bao gồm</option><option value="exclude">Loại trừ</option></select>
 <span id="sSrc"></span></div>
@@ -254,7 +280,7 @@
 <button class="btn" onclick="savePrefs()">Lưu prefs</button></div>
 </div>
 <div class="card"><h3>E. Plugin công cụ</h3>
-<p class="f7">Bật/tắt global, hiệu lực ngay không cần restart. Plugin tắt biến mất khỏi dialog 🧰 Công cụ.</p>
+<p class="f7">Bật/tắt global, hiệu lực ngay không cần restart. Plugin tắt biến mất khỏi trang Công cụ.</p>
 <div id="plugList"></div>
 </div>
 </section>
@@ -270,6 +296,7 @@
 <script src="js/prompts.js" defer></script>
 <script src="js/tools.js" defer></script>
 <script src="js/settings.js" defer></script>
+<script src="js/history.js" defer></script>
 <script src="js/init.js" defer></script>
 </body>
 </html>

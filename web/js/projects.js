@@ -32,8 +32,11 @@ return `<div class="pcard"><h3 class="${pct>=100&&n>0?'done':''}">`
 +`<div class="row spread"><span>Tiến độ</span><span>${pct}%</span></div>`
 +`<div class="pbar"><i style="width:${pct}%"></i></div></div>`;}).join('')
 ||'<p>Chưa có dự án — tạo ở trên.</p>';
-$('wProj').innerHTML=d.projects.map(p=>`<option>${esc(p.slug)}</option>`).join('');
-$('prProj').innerHTML=d.projects.map(p=>`<option>${esc(p.slug)}</option>`).join('');}
+const _curW=$('wProj').value,_curP=$('prProj').value;
+const _opts=d.projects.map(p=>`<option value="${esc(p.slug)}">${esc(p.title||p.slug)}</option>`).join('');
+$('wProj').innerHTML=_opts;$('prProj').innerHTML=_opts;
+if([...$('wProj').options].some(o=>o.value===_curW))$('wProj').value=_curW;  // đổi tên title không mất lựa chọn đang mở
+if([...$('prProj').options].some(o=>o.value===_curP))$('prProj').value=_curP;}
 function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
 function goWS(eslug){const slug=decodeURIComponent(eslug);document.querySelector('[data-v=workspace]').click();$('wProj').value=slug;listFiles();}
 async function delProject(eslug){const slug=decodeURIComponent(eslug);

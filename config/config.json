@@ -1,5 +1,0 @@
-{
-  "max_chunk_chars": 16000,
-  "timeout_seconds": 90,
-  "api_delay_seconds": 2.0
-}

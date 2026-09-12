@@ -1,9 +1,6 @@
 // --- Trang Công cụ: danh sách file riêng + panel tác vụ render theo plugin bật ---
+// (vòng 4: nút Công cụ trong Biên dịch đã gỡ vì Sidebar đủ đường vào — không còn hàm goTools.)
 let _toolPlugins = [];
-function goTools() {
-    // Click tab là đủ: handler sidebar (init.js) nạp file + panel — một nơi, không request lặp.
-    document.querySelector('#side [data-v="tools"]').click();
-}
 async function loadToolPanel() {
     _toolPlugins = (await fetch('/api/plugins').then(J)).plugins || [];
     const box = $('toolBody');

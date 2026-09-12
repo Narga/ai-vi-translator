@@ -78,7 +78,7 @@ $('sModel').style.display=$('sModelSel').value==='__custom__'?'':'none';
 $('sModelSel').onchange=()=>{const c=$('sModelSel').value==='__custom__';
 $('sModel').style.display=c?'':'none';if(!c)loadModelInfo();};
 $('sSrc').textContent='nguồn: '+m.source;
-$('sWarn').textContent=m.error?('⚠️ '+m.error):'';
+$('sWarn').textContent=m.error||'';
 loadModelInfo();}
 async function loadModelInfo(){const pid=$('sProvSel').value;const model=selOrCustom();if(!model)return;
 const d=await fetch(`/api/settings/model-info?provider_id=${encodeURIComponent(pid)}&model=${encodeURIComponent(model)}`).then(J);
@@ -98,17 +98,17 @@ const lines=$('sKeys').value.split('\n').map(s=>s.trim()).filter(Boolean);
 const body={provider_id:p.id,selected_model:selOrCustom()||undefined,thinking:$('sThink').value,docs_url:$('sDocs').value.trim()};
 if(isG){body.api_keys=lines;}else{body.api_key=lines[0]||'';body.base_url=$('sBase').value.trim();}
 try{await fetch('/api/settings/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(J);
-$('sMsg').textContent='✅ Đã lưu.';delete window._Models[p.id];loadMeta().then(loadProvDetail);}catch(e){$('sMsg').innerHTML='<span class=err>'+e.message+'</span>';}}
+$('sMsg').textContent='Đã lưu.';delete window._Models[p.id];loadMeta().then(loadProvDetail);}catch(e){$('sMsg').innerHTML='<span class=err>'+e.message+'</span>';}}
 async function setActive(){await fetch('/api/settings/save',{method:'POST',headers:{'Content-Type':'application/json'},
 body:JSON.stringify({provider_id:$('sProvSel').value,set_active:true})}).then(J);loadMeta();}
 async function addProvider(){const body={name:$('nName').value.trim(),type:$('nType').value,
 base_url:$('nBase').value.trim(),api_key:$('nKey').value.trim()};
 if(!body.name){$('sMsg').innerHTML='<span class=err>Nhập tên provider.</span>';return;}
 const r=await fetch('/api/settings/providers',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(J);
-$('sMsg').textContent='✅ Đã thêm '+r.id;loadMeta().then(()=>{$('sProvSel').value=r.id;loadProvDetail();});}
+$('sMsg').textContent='Đã thêm '+r.id;loadMeta().then(()=>{$('sProvSel').value=r.id;loadProvDetail();});}
 async function delProvider(){const pid=$('sProvSel').value;
 if(!confirm('Xóa provider '+pid+'?'))return;
 try{await fetch('/api/settings/providers/'+encodeURIComponent(pid),{method:'DELETE'}).then(J);loadMeta().then(loadProvDetail);}
 catch(e){$('sMsg').innerHTML='<span class=err>'+e.message+'</span>';}}
 async function savePrefs(){await fetch('/api/settings',{method:'PUT',headers:{'Content-Type':'application/json'},
-body:JSON.stringify({max_chunk_chars:+$('sMax').value||16000,api_delay_seconds:+$('sDelay').value||0,timeout_seconds:+$('sTimeout').value||90})}).then(J);$('sMsg').textContent='✅ Đã lưu prefs.';}
+body:JSON.stringify({max_chunk_chars:+$('sMax').value||16000,api_delay_seconds:+$('sDelay').value||0,timeout_seconds:+$('sTimeout').value||90})}).then(J);$('sMsg').textContent='Đã lưu prefs.';}

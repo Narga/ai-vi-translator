@@ -20,6 +20,7 @@ dist/
 build/
 .cache/
 uv.lock
+config/config.json
 config/keys.json
 config/providers.json
 config/providers.json.bak

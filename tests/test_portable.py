@@ -22,6 +22,7 @@ def app(tmp_path, monkeypatch):
     import core.app_db as app_db_mod
     monkeypatch.setattr(app_db_mod, "get_db", lambda db_path=None: real_get_db(tmp_path / "app.db"))
     monkeypatch.setattr(server, "log_run", lambda *a, **k: None)
+    monkeypatch.setattr(server, "clear_events", lambda *a, **k: 0)  # _delete_project_rows không chạm logs.db thật
     srv = ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
     t = threading.Thread(target=srv.serve_forever, daemon=True)
     t.start()
@@ -236,6 +237,19 @@ def test_archive_auto_unique_and_cleans_rows(app, tmp_path):
     assert not (tmp_path / "workspace" / "projects" / "Sach").exists()
     con = sqlite3.connect(tmp_path / "app.db")
     assert con.execute("SELECT slug FROM projects WHERE slug='Sach'").fetchall() == []
+    con.close()
+    # archive dọn luôn runs của project (không để mồ côi hiện "—")
+    assert call(app, "POST", "/api/projects", {"slug": "Sach3"})[0] == 200
+    _upload_raw(app, "Sach3", "sources", "c9.md", "z")
+    con = sqlite3.connect(tmp_path / "app.db")
+    fid = con.execute("SELECT id FROM files WHERE project_slug='Sach3'").fetchone()[0]
+    con.execute("INSERT INTO runs(provider, model, started_at, finished_at, status, file_id)"
+                " VALUES ('g','m','t','t','ok',?)", (fid,))
+    con.commit()
+    con.close()
+    assert call(app, "POST", "/api/projects/Sach3/archive", {})[0] == 200
+    con = sqlite3.connect(tmp_path / "app.db")
+    assert con.execute("SELECT COUNT(*) FROM runs").fetchone()[0] == 0
     con.close()
     assert call(app, "POST", "/api/projects", {"slug": "Sach"})[0] == 200
     _upload_raw(app, "Sach", "sources", "c2.md", "y")

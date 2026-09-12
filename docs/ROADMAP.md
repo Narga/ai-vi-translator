@@ -1,7 +1,17 @@
 # LỘ TRÌNH PHÁT TRIỂN TƯƠNG LAI (FUTURE ROADMAP)
 > **Tài liệu**: Lưu trữ các tính năng nâng cao được dời lại từ Phase 1 & Phase 2 nhằm giữ cho lõi gửi–nhận của dự án luôn tinh gọn, nhẹ và không phát sinh lỗi.  
 > **Địa chỉ**: `docs/ROADMAP.md`
-> **Phiên bản**: v3.3.0 (11/09/2026) — Portable Project Package released (`project.json` SSOT + export/import/archive/kho; chi tiết `CHANGELOG.md`); backlog chuẩn ở `docs/16_NEXT_PHASES.md`; Phase 6 (`docs/21_PHASE_6_UI_POLISH_PROPOSAL.md`).
+> **Phiên bản**: v3.4.0 (12/09/2026) — Nhật ký vận hành + đánh bóng UI (hồ sơ `docs/wip/PLAN_LOG_MINIMAL.md`); backlog chuẩn ở `docs/16_NEXT_PHASES.md`; Phase 6 (`docs/21_PHASE_6_UI_POLISH_PROPOSAL.md`).
+
+---
+
+## 13. HOÀN THÀNH v3.4.0 — NHẬT KÝ VẬN HÀNH + ĐÁNH BÓNG UI (hồ sơ `docs/wip/PLAN_LOG_MINIMAL.md`)
+
+- [x] `workspace/logs.db` riêng (`core/log_db.py`, 1 bảng `events`, cap 1000, xóa+VACUUM) + log tool khi kết thúc action
+- [x] View Nhật Ký riêng trên Sidebar (gộp tool+AI, hiện tất cả, sort chung, scroll, lọc client, Copy, xóa log Tool)
+- [x] Dọn `runs` mồ côi khi xóa/archive/file-lẻ/sync khởi động (không cap `runs`, không VACUUM `app.db`)
+- [x] Prompt mở ngay + dirty-check, dropdown hiện title, icon SVG, khối biến prompt (229 tests PASS)
+- [ ] **Việc cần làm tiếp (test tay)**: tab Nhật Ký sau F5 + Copy + Xóa trên trình duyệt thật; vòng export→import và archive→restore trên file thật (`docs/22_*` DoD còn dở từ v3.3.0)
 
 ---
 
