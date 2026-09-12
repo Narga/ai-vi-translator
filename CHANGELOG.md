@@ -4,18 +4,25 @@ Mọi thay đổi đáng chú ý của dự án được ghi tại đây, theo
 [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/) và
 [Semantic Versioning](https://semver.org/lang/vi/).
 
+## [3.4.1] - 2026-09-12 — Chuẩn hóa Style Guide & Hiện đại hóa toàn diện giao diện WebUI
+
+### Added
+- Đặc tả thiết kế giao diện & Style Guide chuẩn (`docs/23_UI_STYLE_GUIDE.md`): quy chuẩn zero-animation, tokens, typography Inter & JetBrains Mono, kích thước controls 34px và checklist áp dụng.
+
+### Changed
+- Thiết kế lại toàn diện giao diện toàn bộ ứng dụng (Cấu hình AI, Biên dịch, Dự án, Công cụ, Prompt, Nhật ký, Tài liệu) theo chuẩn Style Guide mới: tối giản, hiện đại, sắc nét, zero-animation, thuần vanilla CSS.
+- Tái cấu trúc layout trang Công cụ plugin (#v-tools): hàng trên cùng full-width chia đôi (trái: Phạm vi & file đã chọn, phải: Kết quả tác vụ), đẩy khối Tập tin xuống dưới ngang hàng với tác vụ và cuộn độc lập, tách plugin Chia/Ghép thành 2 thẻ riêng biệt ("Chia nhỏ file" & "Ghép file") tạo lưới 2x2 cân xứng tuyệt đối với Chuyển đổi và EPUB.
+- Nâng cấp chuyên sâu trang Cấu hình AI: đồng bộ chiều cao controls 34px, panel thêm provider hiện đại, textarea API keys monospace, thanh thông số model (#mInfo) dạng chip dashboard, danh sách plugin trực quan.
+- Chân Sidebar (`#sideFoot`): chuyển dòng thông tin server/phiên bản (`#srvInfo`) xuống dưới nút Khởi động lại server và căn giữa cân xứng.
+
 ## [3.4.0] - 2026-09-12 — Nhật ký vận hành + đánh bóng UI
 
 ### Added
 - `workspace/logs.db` riêng (1 bảng `events`, cap 1000 dòng, xóa+VACUUM): log tool khi kết thúc action.
 - View Nhật Ký riêng trên Sidebar: gộp tool+AI, hiện tất cả, sort chung, khung scroll, lọc client kind/status/từ khóa/ngày, nút Copy từng dòng, xóa log Tool (lịch sử AI giữ lại).
 - Khối thông tin 2 biến prompt thật (`{{source_text}}`, `{{glossary_terms}}`) dưới editor Prompt.
-- Đặc tả thiết kế giao diện & Style Guide chuẩn (`docs/23_UI_STYLE_GUIDE.md`): quy chuẩn zero-animation, tokens, typography, component controls 34px và checklist áp dụng.
 
 ### Changed
-- Thiết kế lại toàn diện giao diện toàn bộ ứng dụng (Cấu hình AI, Biên dịch, Dự án, Công cụ, Prompt, Nhật ký, Tài liệu) theo chuẩn `docs/23_UI_STYLE_GUIDE.md`: tối giản, sắc nét, zero-animation, thuần vanilla CSS.
-- Nâng cấp đặc biệt trang Cấu hình AI: đồng bộ chiều cao controls 34px, panel thêm provider hiện đại, textarea API keys monospace, thanh thông số model (#mInfo) dạng chip dashboard, danh sách plugin trực quan.
-- Chân Sidebar (`#sideFoot`): chuyển dòng thông tin server/phiên bản (`#srvInfo`, vd: `3.4.0 · từ 15:42:02`) xuống dưới nút Khởi động lại server và căn giữa cân xứng.
 - Prompt mở ngay khi chọn dropdown (bỏ nút Mở) + hỏi lưu khi editor bẩn.
 - Dropdown Biên dịch/Prompt hiện title thay vì slug (value vẫn là slug).
 - Icon Sidebar sang SVG đơn sắc, gỡ emoji màu; gỡ nút Công cụ thừa trong Biên dịch.

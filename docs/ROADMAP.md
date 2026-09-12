@@ -1,7 +1,17 @@
 # LỘ TRÌNH PHÁT TRIỂN TƯƠNG LAI (FUTURE ROADMAP)
 > **Tài liệu**: Lưu trữ các tính năng nâng cao được dời lại từ Phase 1 & Phase 2 nhằm giữ cho lõi gửi–nhận của dự án luôn tinh gọn, nhẹ và không phát sinh lỗi.  
 > **Địa chỉ**: `docs/ROADMAP.md`
-> **Phiên bản**: v3.4.0 (12/09/2026) — Nhật ký vận hành + đánh bóng UI (hồ sơ `docs/wip/PLAN_LOG_MINIMAL.md`); backlog chuẩn ở `docs/16_NEXT_PHASES.md`; Phase 6 (`docs/21_PHASE_6_UI_POLISH_PROPOSAL.md`).
+> **Phiên bản**: v3.4.1 (12/09/2026) — Chuẩn hóa Style Guide & Hiện đại hóa toàn diện giao diện WebUI (hồ sơ `docs/23_UI_STYLE_GUIDE.md`); backlog chuẩn ở `docs/16_NEXT_PHASES.md`; Phase 6 (`docs/21_PHASE_6_UI_POLISH_PROPOSAL.md`).
+
+---
+
+## 14. HOÀN THÀNH v3.4.1 — CHUẨN HÓA STYLE GUIDE & HIỆN ĐẠI HÓA TOÀN DIỆN WEBUI (hồ sơ `docs/23_UI_STYLE_GUIDE.md`)
+
+- [x] Soạn thảo đặc tả `docs/23_UI_STYLE_GUIDE.md`: chuẩn zero-animation, design tokens, typography Inter/JetBrains Mono, component controls 34px, checklist chuẩn cho các tính năng mới
+- [x] Redesign toàn diện giao diện WebUI (Cấu hình AI, Biên dịch, Dự án, Công cụ, Prompt, Nhật ký, Tài liệu) theo chuẩn Style Guide: tối giản, sắc nét, zero-animation, 100% vanilla CSS
+- [x] Tái cấu trúc layout trang Công cụ plugin (#v-tools): hàng trên cùng full-width chia đôi (trái: Phạm vi, phải: Kết quả), khối Tập tin cuộn độc lập ngang bằng chiều cao tác vụ, tách Chia/Ghép thành 2 thẻ tạo lưới 2x2 cân xứng
+- [x] Cân xứng footer sidebar: di chuyển thông tin server/phiên bản (`#srvInfo`) xuống dưới nút Khởi động lại server và căn giữa
+- [ ] **Việc cần làm tiếp (test tay)**: Kiểm tra trực quan hiển thị trên nhiều độ phân giải màn hình khác nhau (responsive breakpoint 820px)
 
 ---
 

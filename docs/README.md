@@ -48,6 +48,6 @@
 | **[15]** | [`15_PHASE_3A_PLUS_PLAN.md`](15_PHASE_3A_PLUS_PLAN.md) | **Lịch sử**: plan thực thi 3a+ v3 (đã xong, checkbox đối chiếu). |
 | **[16]** | [`16_NEXT_PHASES.md`](16_NEXT_PHASES.md) | **Backlog chuẩn duy nhất**: 3b/3c/4/5 + câu hỏi mở + danh sách không-làm. |
 | **[22]** | [`22_ARCHIVE_BACKUP_PLAN.md`](22_ARCHIVE_BACKUP_PLAN.md) | **Kế hoạch & Đặc tả Portable Project Package**: Manifest `project.json`, export/import/archive/restore thống nhất, format zip độc lập. |
-| **[23]** | [`23_UI_STYLE_GUIDE.md`](23_UI_STYLE_GUIDE.md) | **Đặc Tả Thiết Kế Giao Diện & Style Guide (v3.4.0)**: Nguyên tắc hiện đại, tối giản, zero-animation, bảng màu tokens, typography, component controls 34px, checklist chuẩn cho tính năng mới. |
+| **[23]** | [`23_UI_STYLE_GUIDE.md`](23_UI_STYLE_GUIDE.md) | **Đặc Tả Thiết Kế Giao Diện & Style Guide (v3.4.1)**: Nguyên tắc hiện đại, tối giản, zero-animation, bảng màu tokens, typography, component controls 34px, checklist chuẩn cho tính năng mới. |
 | **[ROADMAP]** | [`ROADMAP.md`](ROADMAP.md) | Lộ trình + hồ sơ hoàn thành v2.5 → 3a + checkpoint/OCR hoãn. |
 | **[wip/]** | `wip/` | Nháp + lịch sử (`del_*` giữ nguyên). `UI3.md` trống. Quy ước công nghệ UI cũ ở `UI_TECHNOLOGY_*.md`. |

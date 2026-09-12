@@ -12,25 +12,53 @@ async function loadToolPanel() {
         box.appendChild(p);
     }
     _toolPlugins.forEach(p => {
-        const sec = document.createElement('section');
-        sec.className = 'card';
-        const h = document.createElement('h4');
-        h.textContent = p.name;
-        sec.appendChild(h);
-        const guide = document.createElement('p');
-        guide.className = 'f7';
-        guide.textContent = p.description || '';
-        sec.appendChild(guide);
-        Object.entries(p.actions || {}).forEach(([act, a]) => {
-            (a.fields || []).forEach(f => sec.appendChild(renderToolField(p.id, act, f)));
-            const b = document.createElement('button');
-            b.className = 'btn pri';
-            b.textContent = a.label || act;
-            b.title = a.description || '';
-            b.onclick = () => runToolAction(p.id, act);
-            sec.appendChild(b);
-        });
-        box.appendChild(sec);
+        const acts = Object.entries(p.actions || {});
+        if (acts.length > 1) {
+            acts.forEach(([act, a]) => {
+                const sec = document.createElement('section');
+                sec.className = 'card';
+                const h = document.createElement('h4');
+                h.textContent = a.label ? (a.label.includes('file') ? a.label : a.label + ' file') : p.name;
+                sec.appendChild(h);
+                const guide = document.createElement('p');
+                guide.className = 'f7';
+                let desc = a.description || p.description || '';
+                if (p.id === 'splitmerge') {
+                    if (act === 'split') desc = 'Chia nhỏ file theo số ký tự tối đa, giữ ngắt dòng tự nhiên.';
+                    else if (act === 'merge') desc = 'Ghép nối các file đã chọn thành một file duy nhất.';
+                }
+                guide.textContent = desc;
+                sec.appendChild(guide);
+                (a.fields || []).forEach(f => sec.appendChild(renderToolField(p.id, act, f)));
+                const b = document.createElement('button');
+                b.className = 'btn pri';
+                b.textContent = a.label || act;
+                b.title = a.description || '';
+                b.onclick = () => runToolAction(p.id, act);
+                sec.appendChild(b);
+                box.appendChild(sec);
+            });
+        } else {
+            const sec = document.createElement('section');
+            sec.className = 'card';
+            const h = document.createElement('h4');
+            h.textContent = p.name;
+            sec.appendChild(h);
+            const guide = document.createElement('p');
+            guide.className = 'f7';
+            guide.textContent = p.description || '';
+            sec.appendChild(guide);
+            acts.forEach(([act, a]) => {
+                (a.fields || []).forEach(f => sec.appendChild(renderToolField(p.id, act, f)));
+                const b = document.createElement('button');
+                b.className = 'btn pri';
+                b.textContent = a.label || act;
+                b.title = a.description || '';
+                b.onclick = () => runToolAction(p.id, act);
+                sec.appendChild(b);
+            });
+            box.appendChild(sec);
+        }
     });
     syncSideFields(); // mặc định theo tab đang mở, user vẫn sửa tay được
     // Prefill các field title/author từ info project (endpoint .../info đã có),
