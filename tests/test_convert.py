@@ -38,7 +38,7 @@ def test_md_to_html_keeps_inline():
     assert "<em>nghiêng</em>" in out
     assert "<code>code</code>" in out
     assert md_to_html("# T") == "<h1>T</h1>"
-    assert md_to_html("a\nb") == "<p>a<br/>b</p>"
+    assert md_to_html("a\nb") == "<p>a</p>\n<p>b</p>"
 
 
 def test_html_to_md_keeps_bold_italic():
@@ -50,7 +50,7 @@ def test_html_to_md_keeps_bold_italic():
 
 def test_txt_to_html_paras():
     assert txt_to_html("a\n\nb") == "<p>a</p>\n<p>b</p>"
-    assert txt_to_html("a\nb") == "<p>a<br/>b</p>"
+    assert txt_to_html("a\nb") == "<p>a</p>\n<p>b</p>"
 
 
 def test_roundtrip_txt_md_txt_normalized():

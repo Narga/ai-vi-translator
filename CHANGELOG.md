@@ -4,6 +4,12 @@ Mọi thay đổi đáng chú ý của dự án được ghi tại đây, theo
 [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/) và
 [Semantic Versioning](https://semver.org/lang/vi/).
 
+## [Unreleased]
+
+### Changed
+- Convert txt/md → html: mỗi dòng không rỗng là 1 `<p>` riêng, bỏ `<br/>` (AI trả về lúc 1 dòng lúc 2 dòng không còn dính khối).
+- Preview Markdown tách `\n` đơn thành đoạn trước `marked.parse` để khớp file HTML đã convert.
+
 ## [3.4.1] - 2026-09-12 — Chuẩn hóa Style Guide & Hiện đại hóa toàn diện giao diện WebUI
 
 ### Added

@@ -46,7 +46,10 @@ async function openPreview(paneId, label) {
     if (format === 'markdown') {
         const div = document.createElement('div');
         div.className = 'doc-markdown';
-        div.innerHTML = DOMPurify.sanitize(marked.parse(text));
+        // Khớp backend (core/convert.py): mỗi dòng không rỗng = 1 <p>, không <br/>.
+        // marked gộp \n đơn trong 1 khối nên tách trước khi parse.
+        const norm = text.split(/\n{2,}/).map(b => b.split(/\n/).join('\n\n')).join('\n\n');
+        div.innerHTML = DOMPurify.sanitize(marked.parse(norm));
         body.appendChild(div);
     } else {
         const fr = document.createElement('iframe');

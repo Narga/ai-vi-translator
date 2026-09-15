@@ -1,8 +1,11 @@
 """Chuyển đổi txt/md/html 2 chiều. Thuần string in/out, không chạm đĩa hay API.
 
 Best-effort: giữ cấu trúc cơ bản (heading, in đậm/nghiêng, code inline,
-đoạn văn, xuống dòng), KHÔNG round-trip lossless (list lồng, code fence,
+đoạn văn), KHÔNG round-trip lossless (list lồng, code fence,
 entities, thẻ lồng phức tạp có thể mất — docs/20 §12.8).
+
+Quy ước: mỗi dòng không rỗng = 1 đoạn <p> riêng, KHÔNG dùng <br/>.
+AI trả về lúc 1 dòng lúc 2 dòng nên gom theo khối \n\n làm dính đoạn khác nhau.
 """
 import re
 from html.parser import HTMLParser
@@ -80,22 +83,22 @@ def html_to_md(content: str) -> str:
 
 def _paras_to_html(content: str) -> str:
     out = []
-    for p in (content or "").split("\n\n"):
-        p = escape(p.strip())
+    for line in (content or "").splitlines():
+        p = escape(line.strip())
         if p:
-            out.append(f"<p>{p.replace(chr(10), '<br/>')}</p>")
+            out.append(f"<p>{p}</p>")
     return "\n".join(out)
 
 
 def md_to_html(content: str) -> str:
     out = []
-    for p in (content or "").split("\n\n"):
-        p = p.strip()
+    for line in (content or "").splitlines():
+        p = line.strip()
         if not p:
             continue
-        m1 = re.match(r"^#\s+(.*)$", p, re.S)
-        m2 = re.match(r"^##\s+(.*)$", p, re.S)
-        m3 = re.match(r"^###\s+(.*)$", p, re.S)
+        m1 = re.match(r"^#\s+(.*)$", p)
+        m2 = re.match(r"^##\s+(.*)$", p)
+        m3 = re.match(r"^###\s+(.*)$", p)
         if m1:
             out.append(f"<h1>{escape(m1.group(1).strip())}</h1>")
         elif m2:
@@ -103,9 +106,7 @@ def md_to_html(content: str) -> str:
         elif m3:
             out.append(f"<h3>{escape(m3.group(1).strip())}</h3>")
         else:
-            # Parse inline bold/italic/code từng dòng, giữ <br/> (QA §II.1)
-            out.append("<p>" + "<br/>".join(
-                _inline_md_to_html(ln) for ln in p.splitlines()) + "</p>")
+            out.append(f"<p>{_inline_md_to_html(p)}</p>")
     return "\n".join(out)
 
 
