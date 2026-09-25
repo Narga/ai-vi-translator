@@ -48,4 +48,4 @@ regex:$('fRegex').checked,case:$('fCase').checked,word:$('fWord').checked})}).th
 fMsg(`Đã thay ${r.total} chỗ trong ${Object.keys(r.files).length} file.`);
 if(_wsSrc)wsOpen(encodeURIComponent(_wsSrc));listFiles();}
 catch(e){fMsg(e.message);}}
-$('tOut').addEventListener('input',()=>{if($('fTarget').value==='tOut'&&_fMatches.length){fPlain();_fMatches=[];_fIdx=-1;}});
+['tSrc','tOut'].forEach(id=>$(id).addEventListener('input',()=>{if($('fTarget').value===id&&_fMatches.length){fPlain();_fMatches=[];_fIdx=-1;}}));

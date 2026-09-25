@@ -62,7 +62,8 @@ def _merge_action(ctx, payload):
     if order == "name":
         names = sorted(names)  # A–Z; mặc định giữ đúng thứ tự đã chọn (§17.Q1)
     src_dir = ctx["sources"] if side == "sources" else ctx["results"]
-    texts, skipped, errors = [], [], {}
+    wipe = bool(payload.get("delete_source"))  # mặc định TẮT, checkbox explicit mới xóa
+    texts, skipped, errors, read_ok = [], [], {}, []
     for name in names:
         try:
             clean = guard_name(name)
@@ -71,6 +72,7 @@ def _merge_action(ctx, payload):
             continue
         try:
             texts.append(read_text_strict(src_dir / clean))
+            read_ok.append(clean)  # chỉ file đọc thành công mới được xóa khi wipe
         except (ValueError, FileNotFoundError) as e:  # binary/mất → skip-ghép tiếp
             if isinstance(e, ValueError) and "UTF-8" in str(e):
                 skipped.append(clean)
@@ -86,8 +88,17 @@ def _merge_action(ctx, payload):
         want = f"{stem}_gop{ext}"
     out_name = unique_name(src_dir, guard_name(want))  # tên xấu → 400
     atomic_write_text(src_dir / out_name, "\n\n".join(texts))  # dải phân cách Q2
+    deleted = []
+    if wipe:  # chỉ xóa sau khi ghi xong; lỗi xóa → giữ file mới, ghi errors
+        for clean in read_ok:
+            try:
+                (src_dir / clean).unlink()
+            except OSError as e:
+                errors[clean] = f"Không xóa được file gốc: {e}"
+            else:
+                deleted.append(clean)
     return {"merged": out_name, "parts": len(texts),
-            "skipped": skipped, "errors": errors}
+            "skipped": skipped, "errors": errors, "deleted": deleted}
 
 
 PLUGIN = {
@@ -122,6 +133,8 @@ PLUGIN = {
                  "options": [["select", "Thứ tự đã chọn"], ["name", "Tên A–Z"]],
                  "default": "select"},
                 {"key": "name", "label": "Tên file ghép", "type": "text"},
+                {"key": "delete_source", "label": "Xóa file gốc", "type": "checkbox",
+                 "default": False},
             ],
         },
     },

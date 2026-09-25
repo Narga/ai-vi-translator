@@ -141,9 +141,8 @@ Mọi control nhập liệu và nút bấm đặt trên thanh công cụ phải 
 
 ### D. Trình Soạn Thảo Hai Cột (`.pane`, `#tSrc`, `#tOut`)
 - Khung viền `1px solid var(--border)`, bo góc 8px, đệm lề `14px 16px`.
-- Nguồn (`#tSrc`): Nền xám nhạt `#fafbfc` (báo hiệu chế độ đọc tham chiếu).
-- Kết quả (`#tOut`): Nền trắng `#ffffff`, cho phép chỉnh sửa trực tiếp (`contenteditable=true`).
-- Khi người dùng click gõ phím vào `#tOut`: Focus ring xanh dương sắc sảo (`box-shadow: 0 0 0 1px var(--primary)`).
+- Nguồn (`#tSrc`) và Kết quả (`#tOut`): cả 2 đều là editor sửa trực tiếp (`contenteditable=true`), nền trắng `#ffffff` — nguồn sửa được để chạy prompt riêng cần xử lý nội dung nguồn (nhớ bấm Lưu trước khi Gửi AI, vì server dịch file trên đĩa).
+- Khi người dùng click gõ phím vào `#tSrc`/`#tOut`: Focus ring xanh dương sắc sảo (`box-shadow: 0 0 0 1px var(--primary)`).
 - Thanh cuộn (Scrollbar) đồng bộ giữa 2 khung, thiết kế thanh mảnh `6px` với đầu lăn bo tròn.
 
 ### E. Bảng Nhật Ký Hệ Thống (`#wTerm`)

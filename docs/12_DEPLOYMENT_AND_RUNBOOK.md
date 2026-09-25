@@ -59,6 +59,7 @@ config/config.json                     prefs app
 | `429` liên tục | Hết quota key | Đổi provider/model, chờ, bấm Gửi Lại (không fallback ngầm) |
 | Phiên treo ở chunk lâu | Model reasoning/provider chậm | Xem thanh tiến độ (chunk/attempt/key/giây); Hủy rồi chạy lại |
 | Mất điện giữa chừng | Output cũ còn nguyên (atomic write); phiên đang chạy mất | Chạy lại từ đầu (không resume theo thiết kế) |
+| Dịch báo "File không phải UTF-8 hợp lệ" | File nguồn sai encoding (ANSI/VNI/Unicode tổ hợp lỗi…) — từ bản này server từ chối thay vì dịch ký tự `` | Mở file bằng VS Code/Notepad → Save with Encoding → UTF-8 → dịch lại. Không có convert tự động theo thiết kế |
 
 ## 6. Không làm gì ở tầng vận hành
 

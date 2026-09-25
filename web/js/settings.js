@@ -47,8 +47,14 @@ renderWorkspaceModels();}
 function renderWorkspaceModels(){const pid=$('wProv').value;const m=window._Models[pid];if(!m)return;
 const list=filterList(m.models,$('wFilter').value,$('wFilterMode').value);
 let cur=$('wModel').value;if(cur==='__custom__')cur=$('wCustom').value;
+const note=$('wModelNote');
+if(cur&&!list.some(x=>(x.id||x)===cur)){
+// model đang dùng bị lọc ẩn: GIỮ nguyên lựa chọn (qua __custom__), báo rõ thay vì reset lặng lẽ
+note.textContent=`đang dùng ${cur} (ẩn bởi lọc)`;
+$('wModel').value='__custom__';$('wCustom').value=cur;$('wCustom').style.display='';
+}else{note.textContent='';
 if(!list.some(x=>(x.id||x)===cur))cur=m.selected_model;
-$('wModel').innerHTML=optHtml(list,cur);
+$('wModel').innerHTML=optHtml(list,cur);}
 if(cur&&!list.some(x=>(x.id||x)===cur)&&cur!==m.selected_model){$('wModel').value='__custom__';$('wCustom').value=cur;}
 $('wModel').onchange=()=>{$('wCustom').style.display=$('wModel').value==='__custom__'?'':'none'};}
 $('wProv').onchange=fillModels;
@@ -112,3 +118,28 @@ try{await fetch('/api/settings/providers/'+encodeURIComponent(pid),{method:'DELE
 catch(e){$('sMsg').innerHTML='<span class=err>'+e.message+'</span>';}}
 async function savePrefs(){await fetch('/api/settings',{method:'PUT',headers:{'Content-Type':'application/json'},
 body:JSON.stringify({max_chunk_chars:+$('sMax').value||16000,api_delay_seconds:+$('sDelay').value||0,timeout_seconds:+$('sTimeout').value||90})}).then(J);$('sMsg').textContent='Đã lưu prefs.';}
+// --- Khối bật/tắt plugin công cụ ở Cài đặt (Card E, contract §12.4) ---
+async function loadPluginToggles() {
+    const box = $('plugList');
+    if (!box) return;
+    const d = await fetch('/api/plugins').then(J);
+    box.innerHTML = '';
+    const rows = [...(d.plugins || []).map(p => ({ ...p, on: true })),
+                  ...(d.disabled || []).map(p => ({ ...p, on: false })),
+                  ...(d.broken || []).map(p => ({ ...p, on: false, broken: true }))];
+    rows.forEach(p => {
+        const lab = document.createElement('label');
+        const cb = document.createElement('input');
+        cb.type = 'checkbox'; cb.checked = p.on;
+        if (p.broken) cb.disabled = true; // import hỏng: không bật được, xem log server
+        cb.onchange = async () => {
+            await fetch('/api/plugins/' + encodeURIComponent(p.id),
+                { method: 'PUT', headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ enabled: cb.checked }) }).then(J);
+            toast(p.name + (cb.checked ? ' đã bật.' : ' đã tắt.')); // hot-toggle, không restart
+        };
+        lab.appendChild(cb);
+        lab.appendChild(document.createTextNode(' ' + p.name + (p.broken ? ' (lỗi import — xem log server)' : '') + (p.description ? ' — ' + p.description : '')));
+        box.appendChild(lab);
+    });
+}

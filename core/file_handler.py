@@ -150,16 +150,14 @@ class SafeFileHandler:
                 count += 1
         return count, skipped
 
-    def scan_project_files(self, slug, max_chars=None):
+    def scan_project_files(self, slug, max_chars):
         """Quét filesystem → [(filename, status, chunks, chars)] cho reindex.
         Một row đại diện cặp source/result: cặp đủ → done; chỉ sources → new;
         chỉ results → done; binary/đọc lỗi → BỎ QUA (listing vẫn thấy).
-        chunks đếm trên bản results nếu có (bản dùng cuối), else sources;
-        max_chars LIVE từ config (không cứng số)."""
+        chunks đếm trên bản results nếu có (bản dùng cuối), else sources.
+        max_chars BẮT BUỘC do caller truyền (route HTTP đọc config 1 nơi) —
+        layer file không tự đọc AppConfig (phá import vòng, D5)."""
         from core.chunker import split_text  # import muộn, tránh circular
-        from core.config import AppConfig
-        if not max_chars:
-            max_chars = AppConfig().get_config()["max_chunk_chars"]
         pdir = self.require_project_dir(slug)
         src = {f.name for f in (pdir / "sources").iterdir() if f.is_file()} \
             if (pdir / "sources").is_dir() else set()
@@ -183,8 +181,9 @@ class SafeFileHandler:
             out.append((name, status, chunks, len(text.encode("utf-8"))))
         return out
 
-    def import_package(self, zip_path, slug=None, policy="cancel"):
+    def import_package(self, zip_path, slug=None, policy="cancel", *, max_chars):
         """Luồng duy nhất cho import + restore. policy: cancel|rename|replace.
+        max_chars BẮT BUỘC (keyword-only) để reindex — route truyền từ config (D5).
         Thứ tự BẮT BUỘC (bảo vệ project cũ): validate manifest → bung vào tmp →
         verify + manifest → MỚI thay thế đích → reindex sau cùng.
         Trả (slug, manifest, file_rows) để route upsert DB."""
@@ -258,7 +257,7 @@ class SafeFileHandler:
             self.write_project_manifest(dest.name, final_meta.get("title", ""),
                                         final_meta.get("author", ""),
                                         final_meta.get("description", ""))
-            rows = self.scan_project_files(dest.name)
+            rows = self.scan_project_files(dest.name, max_chars)
             return dest.name, self.read_project_manifest(dest), rows
         finally:
             if tmp is not None and Path(tmp).exists():
@@ -329,7 +328,12 @@ class SafeFileHandler:
         file_path = self.get_source_path(slug, filename)
         if not file_path.exists():
             raise FileNotFoundError(f"Không tìm thấy file nguồn: {file_path}")
-        return file_path.read_text(encoding="utf-8", errors="replace")
+        try:
+            return file_path.read_text(encoding="utf-8")  # strict: file lỗi encoding bị từ chối (26 v2 B8a)
+        except UnicodeDecodeError:
+            raise ValueError(
+                f"File không phải UTF-8 hợp lệ: {filename}. "
+                "Mở bằng editor và lưu lại UTF-8 rồi dịch tiếp.")
 
     def save_output(self, slug: str, filename: str, content: str):
         clean_file = self._sanitize_name(filename)
@@ -337,11 +341,15 @@ class SafeFileHandler:
         out_path.parent.mkdir(parents=True, exist_ok=True)  # luồng ghi tự lo parent
         atomic_write_text(out_path, content)
 
-    def delete_file(self, slug: str, filename: str) -> None:
-        """Xóa file khỏi cả sources/ và results/ (tồn tại bên nào xóa bên đó)."""
+    def delete_file(self, slug: str, filename: str, side: str | None = None) -> None:
+        """Xóa file. side=None (mặc định): cả sources/ và results/ như cũ;
+        side=sources|results: chỉ xóa đúng 1 bên. Tồn tại bên nào xóa bên đó."""
         clean = self._sanitize_name(filename)
+        subs = (side,) if side else ("sources", "results")
+        if side:
+            self.get_side_dir(slug, side)  # side lạ -> ValueError (400), chặn traversal
         found = False
-        for sub in ("sources", "results"):
+        for sub in subs:
             p = self._validate_path(self.get_project_dir(slug) / sub / clean)
             if p.is_file():
                 p.unlink()
@@ -349,17 +357,20 @@ class SafeFileHandler:
         if not found:
             raise FileNotFoundError(f"Không tìm thấy file: {filename}")
 
-    def rename_paired(self, slug: str, old: str, new: str):
+    def rename_paired(self, slug: str, old: str, new: str, side: str | None = None):
         """Đổi tên ở MỌI bên chứa old (sources/results giữ cặp cùng tên).
-        Va chạm -> _conflict từng bên (không ghi đè, không báo lỗi).
-        Trả [(side, newname)]. Không thấy old ở đâu -> FileNotFoundError."""
+        side=sources|results: chỉ đổi đúng 1 bên. Va chạm -> _conflict từng bên
+        (không ghi đè, không báo lỗi). Trả [(side, newname)]. Không thấy old ở đâu -> FileNotFoundError."""
         from core.fileops import unique_name
         clean_old = self._sanitize_name(old)
         clean_new = self._sanitize_name(new)
+        if side:
+            self.get_side_dir(slug, side)  # side lạ -> ValueError (400), chặn traversal
+        getters = {"sources": self.get_source_path, "results": self.get_output_path}
+        subs = (side,) if side else ("sources", "results")
         out = []
-        for sub, getter in (("sources", self.get_source_path),
-                            ("results", self.get_output_path)):
-            src = getter(slug, clean_old)
+        for sub in subs:
+            src = getters[sub](slug, clean_old)
             if not src.is_file():
                 continue
             dest_name = clean_new if not (src.parent / clean_new).exists() \

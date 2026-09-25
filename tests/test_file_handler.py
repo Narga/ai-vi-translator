@@ -65,3 +65,11 @@ def test_cli_usage_error(monkeypatch):
     from run import main
 
     assert asyncio.run(main(["--project", "X"])) == 1
+
+
+def test_read_source_rejects_bad_utf8(tmp_path):
+    handler = SafeFileHandler(tmp_path)
+    handler.get_project_dir("my_proj")
+    handler.get_source_path("my_proj", "xau.md").write_bytes(b"\xff\xfe khong phai utf-8 \x80")
+    with pytest.raises(ValueError, match="UTF-8"):
+        handler.read_source("my_proj", "xau.md")

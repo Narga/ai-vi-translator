@@ -2,11 +2,13 @@
 guard_name: validation. unique_name: naming/policy. read/write: I/O.
 Quy tắc: không ghi đè im lặng ở luồng tạo/đổi tên; ghi đè chủ động chỉ qua atomic write."""
 
+import json
 import os
+import shutil
 import tempfile
 import unicodedata
 from pathlib import Path
-from typing import List
+from typing import Callable, List
 
 
 def guard_name(name) -> str:
@@ -54,6 +56,40 @@ def atomic_write_text(target: Path, content: str, encoding: str = "utf-8") -> No
             f.write(content)
             f.flush()
             os.fsync(f.fileno())
+        os.replace(tmp, target)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+
+def atomic_write_json(target: Path, data: dict, backup: bool = True,
+                      validator: Callable[[dict], None] | None = None) -> None:
+    """Ghi JSON atomic cho file cấu hình. Scope: chống ghi dở do lỗi ứng dụng /
+    crash tiến trình — KHÔNG cam kết mất điện (không fsync dir).
+    - validator nhận OBJECT đã parse (schema-level); sai -> ValueError, file gốc nguyên vẹn.
+    - backup: copy file cũ sang .bak TRƯỚC replace (quy ước .json.bak của load_config);
+      copy hỏng -> abort, gốc còn; .bak là cứu hộ best-effort, không đảm bảo.
+    - Giữ nguyên file mode cũ (stat trước, chmod tmp trước replace)."""
+    target = Path(target)
+    obj = json.loads(json.dumps(data, ensure_ascii=False))
+    if validator is not None:
+        validator(obj)
+    text = json.dumps(obj, ensure_ascii=False, indent=2)
+    mode = (target.stat().st_mode & 0o777) if target.exists() else None
+    if backup and target.exists():
+        shutil.copy2(target, target.with_name(target.name + ".bak"))
+    fd, tmp = tempfile.mkstemp(dir=str(target.parent), prefix=target.name + ".", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
+        if mode is not None:
+            os.chmod(tmp, mode)
+        json.loads(Path(tmp).read_text(encoding="utf-8"))  # verify đọc lại được
         os.replace(tmp, target)
     except BaseException:
         try:

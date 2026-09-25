@@ -1,5 +1,11 @@
 
 const $=id=>document.getElementById(id);
+// selection trung tâm duy nhất (Biên dịch + Công cụ): key = project, value = tên file.
+// Cùng tên ở 2 side là cùng 1 tài liệu (cặp paired) — action luôn giới hạn theo tab đang mở.
+// Đổi project -> rỗng (setProject/init clear); đổi tab/side -> giữ (render lọc theo list hiện tại).
+const _selStore={proj:null,files:new Set()};
+function selEnsure(){if(_selStore.proj!==wsProj()){_selStore.proj=wsProj();_selStore.files.clear();}
+return _selStore.files;}
 document.querySelectorAll('#side [data-v]').forEach(b=>b.onclick=()=>{
 document.querySelectorAll('#side [data-v]').forEach(x=>x.classList.remove('on'));
 b.classList.add('on');document.querySelectorAll('.view').forEach(v=>v.classList.remove('on'));
@@ -31,6 +37,15 @@ else if(ev==='progress')h.onProgress&&h.onProgress(j);
 else if(ev==='done'){h.onDone&&h.onDone(j);return {done:j};}
 else if(ev==='error'){h.onError&&h.onError(j);return {error:j.error};}}}
 return {done:false};}
+// phím tắt trang Biên dịch (Cmd macOS lẫn Ctrl): Enter=Gửi, S=Lưu, F=Tìm, Esc=đóng dialog
+document.addEventListener('keydown',e=>{
+if(e.key==='Escape'){['sendDlg','findDlg','delDlg','rnDlg','prevDlg','diffDlg','mergeDlg','splitDlg','convertDlg','epubDlg'].forEach(id=>{const d=$(id);if(d&&d.open)d.close();});return;}
+if(!(e.metaKey||e.ctrlKey))return;
+if(!$('v-workspace')||!$('v-workspace').classList.contains('on'))return;
+const k=e.key.toLowerCase();
+if(k==='enter'){e.preventDefault();const b=$('wSendBtn');if(b&&!b.disabled)sendOpen();}
+else if(k==='s'){e.preventDefault();saveRes();} // chặn Save Webpage của trình duyệt
+else if(k==='f'){e.preventDefault();findDlg.showModal();}});
 async function restartSrv(){if(!confirm('Khởi động lại server? Trang sẽ tự tải lại sau ~4 giây.'))return;
 try{await fetch('/api/restart',{method:'POST'}).then(J);}catch(e){}
 toast('Server đang khởi động lại — trang tự tải lại sau ~4 giây.');

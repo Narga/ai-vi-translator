@@ -64,14 +64,14 @@ async function loadToolPanel() {
     // Prefill các field title/author từ info project (endpoint .../info đã có),
     // max_chars mặc định = Chunk Size cấu hình
     try {
-        const info = await fetch('/api/projects/' + encodeURIComponent($('wProj').value) + '/info').then(J);
+        const info = await fetch('/api/projects/' + encodeURIComponent(wsProj()) + '/info').then(J);
         document.querySelectorAll('#toolBody [data-key="title"]').forEach(el => { if (!el.value) el.value = info.title || ''; });
         document.querySelectorAll('#toolBody [data-key="author"]').forEach(el => { if (!el.value) el.value = info.author || ''; });
     } catch (e) {}
     const mx = ($('sMax') && $('sMax').value) || 16000;
     document.querySelectorAll('#toolBody [data-key="max_chars"]').forEach(el => { if (!el.value) el.value = mx; });
     // Prefill tên file ghép: {stem_file_đầu}_gop{ext} (sửa được, §17.F4.5)
-    const sel0 = [..._toolSel][0];
+    const sel0 = _toolList.sel()[0];
     document.querySelectorAll('#toolBody [data-act="merge"][data-key="name"]').forEach(el => {
         if (!el.value && sel0) {
             const dot = sel0.lastIndexOf('.');
@@ -116,12 +116,9 @@ function toolFieldValues(pid, act) {
     return out;
 }
 // --- Logic thuần, test bằng node (tests/test_tool_logic.mjs), không chạm DOM ---
+// toolPruneSel sống trong batch.js (dùng chung factory); test nạp batch.js trước tools.js.
 function toolNeedsFiles(meta, files) {
     return !!(meta && meta.requires_files && (!files || !files.length));
-}
-function toolPruneSel(sel, all) {
-    const keep = new Set(all);
-    return sel.filter(f => keep.has(f));
 }
 
 // Log kiểu Nhật ký hệ thống (§17.F5): div + textContent + autoscroll, cap 200 dòng
@@ -135,63 +132,43 @@ function toolLog(msg, isErr) {
     while (t.children.length > 200) t.removeChild(t.firstChild);
     t.scrollTop = t.scrollHeight;
 }
-// --- Danh sách file riêng của trang Công cụ (selection sống, độc lập workspace) ---
+// --- Danh sách file trang Công cụ: DOM riêng, selection + logic chung qua factory batch.js ---
 let _toolTab = 'sources';
 let _toolLists = { sources: [], results: [] };
-const _toolSel = new Set();
-function toolTab(t) { _toolTab = t; _toolSel.clear(); syncSideFields(); loadToolFiles(); }
+const _toolList = createFileList({
+    box: document.getElementById('toolFileList'),
+    getNames: () => (_toolTab === 'sources' ? _toolLists.sources : _toolLists.results).slice(),
+    getPaired: () => null,
+    getActive: () => null,
+    emptyText: 'Trống.',
+    onName: (f, ev) => toolNameClick(f, ev),
+    onCount: () => { toolUpdCount(); renderScope(); }});
+function toolTab(t) { _toolTab = t; syncSideFields(); loadToolFiles(); } // giữ selection khi đảo tab
 // side luôn theo tab đang chọn (selection lấy từ tab đó, tránh lệch thư mục)
 function syncSideFields() {
     document.querySelectorAll('#toolBody [data-key="side"]').forEach(el => { el.value = _toolTab; });
 }
 async function loadToolFiles() {
-    const s = $('wProj') && $('wProj').value;
+    const s = wsProj();
     if (!s || !$('toolFileList')) return;
     const d = await fetch(`/api/projects/${encodeURIComponent(s)}/files`).then(J);
     _toolLists = { sources: d.sources || [], results: d.results || [] };
-    // stale-guard: loại tên không còn tồn tại khỏi selection sau mỗi refresh
+    // stale-guard: loại tên không còn tồn tại khỏi selection chung sau mỗi refresh
     // (delete_source, đổi tên/xóa ngoài, đổi project)
-    const pruned = new Set(toolPruneSel([..._toolSel], [..._toolLists.sources, ..._toolLists.results]));
-    _toolSel.forEach(f => { if (!pruned.has(f)) _toolSel.delete(f); });
+    _toolList.prune([..._toolLists.sources, ..._toolLists.results]);
     $('toolTabSrc').className = 'btn' + (_toolTab === 'sources' ? ' pri' : '');
     $('toolTabRes').className = 'btn' + (_toolTab === 'results' ? ' pri' : '');
-    const box = $('toolFileList');
-    box.innerHTML = '';
-    const names = (_toolTab === 'sources' ? d.sources : d.results) || [];
-    if (!names.length) {
-        const p = document.createElement('p');
-        p.textContent = 'Trống.';
-        box.appendChild(p);
-    }
-    names.forEach(f => {
-        const row = document.createElement('div');
-        row.className = 'pfile';
-        const cb = document.createElement('input');
-        cb.type = 'checkbox';
-        cb.checked = _toolSel.has(f);
-        cb.onchange = () => toolTog(f, cb.checked);
-        const nm = document.createElement('span');
-        nm.className = 'fname';
-        nm.textContent = f;
-        nm.title = f;
-        row.appendChild(cb);
-        row.appendChild(nm);
-        box.appendChild(row);
-    });
-    toolUpdCount();
+    _toolList.render();
     renderScope();
 }
-function toolTog(f, on) { if (on) _toolSel.add(f); else _toolSel.delete(f); toolUpdCount(); renderScope(); }
-function toolSelAll() {
-    const boxes = [...document.querySelectorAll('#toolFileList input[type=checkbox]')];
-    const allOn = boxes.length > 0 && boxes.every(x => x.checked);
-    boxes.forEach(x => { const f = x.nextSibling.textContent; if (allOn) _toolSel.delete(f); else _toolSel.add(f); x.checked = !allOn; });
-    toolUpdCount();
-    renderScope();
+function toolNameClick(f, ev) {
+    if (ev && ev.shiftKey) { _toolList.tog(f, true, ev); return; }
+    _toolList.tog(f, !selEnsure().has(f), null);
 }
 function toolUpdCount() {
+    const sel = selEnsure();
     const el = $('toolSelCount');
-    if (el) el.textContent = _toolSel.size ? `${_toolSel.size} đã chọn` : '';
+    if (el) el.textContent = sel.size ? `${sel.size} đã chọn` : '';
     const all = $('toolSelAll');
     if (all) {
         const boxes = [...document.querySelectorAll('#toolFileList input[type=checkbox]')];
@@ -203,7 +180,7 @@ function toolUpdCount() {
 // Scope thu gọn/mở rộng (§17.F1): (+N nữa) là link toggle, render bằng textContent
 let _toolExpanded = false;
 function renderScope() {
-    const arr = [..._toolSel];
+    const arr = _toolList.sel();
     const n = arr.length;
     if ($('toolScope')) $('toolScope').textContent = n ? `Đã chọn ${n} file` : 'Chưa chọn file nào';
     const box = $('toolFiles');
@@ -226,8 +203,8 @@ function renderScope() {
 }
 async function runToolAction(pid, act) {
     const meta = ((_toolPlugins.find(p => p.id === pid) || {}).actions || {})[act] || {};
-    const fixed = { project: $('wProj').value, ...toolFieldValues(pid, act) };
-    const files = [..._toolSel];
+    const fixed = { project: wsProj(), ...toolFieldValues(pid, act) };
+    const files = _toolList.sel();
     if (toolNeedsFiles(meta, files)) {
         toast('Chọn file trước khi chạy tác vụ.', true);
         return; // không bắn request vô nghĩa (generic theo meta, không hardcode id)
@@ -285,28 +262,5 @@ async function runToolAction(pid, act) {
     listFiles();
     loadToolFiles();
 }
-// --- Khối bật/tắt ở Cài đặt: render cả plugin bật lẫn tắt (contract §12.4) ---
-async function loadPluginToggles() {
-    const box = $('plugList');
-    if (!box) return;
-    const d = await fetch('/api/plugins').then(J);
-    box.innerHTML = '';
-    const rows = [...(d.plugins || []).map(p => ({ ...p, on: true })),
-                  ...(d.disabled || []).map(p => ({ ...p, on: false })),
-                  ...(d.broken || []).map(p => ({ ...p, on: false, broken: true }))];
-    rows.forEach(p => {
-        const lab = document.createElement('label');
-        const cb = document.createElement('input');
-        cb.type = 'checkbox'; cb.checked = p.on;
-        if (p.broken) cb.disabled = true; // import hỏng: không bật được, xem log server
-        cb.onchange = async () => {
-            await fetch('/api/plugins/' + encodeURIComponent(p.id),
-                { method: 'PUT', headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({ enabled: cb.checked }) }).then(J);
-            toast(p.name + (cb.checked ? ' đã bật.' : ' đã tắt.')); // hot-toggle, không restart
-        };
-        lab.appendChild(cb);
-        lab.appendChild(document.createTextNode(' ' + p.name + (p.broken ? ' (lỗi import — xem log server)' : '') + (p.description ? ' — ' + p.description : '')));
-        box.appendChild(lab);
-    });
-}
+// --- Khối bật/tắt ở Cài đặt đã chuyển sang settings.js (Card E) ---
+// tools.js chỉ giữ logic trang Công cụ cũ cho tới khi 4 nút Biên dịch thay thế xong.

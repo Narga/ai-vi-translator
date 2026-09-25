@@ -278,6 +278,27 @@ def test_merge_action_mixed_ext_binary_and_validation(tmp_path):
     assert r["merged"] == "x_gop_conflict.md"  # va chạm không đè
 
 
+def test_merge_delete_source(tmp_path):
+    ctx = _ctx(tmp_path)
+    (ctx["sources"] / "a.md").write_text("A", encoding="utf-8")
+    (ctx["sources"] / "b.md").write_text("B", encoding="utf-8")
+    r = _merge_action(ctx, {"files": ["a.md", "b.md"], "delete_source": True})
+    assert r["merged"] == "a_gop.md" and r["parts"] == 2
+    assert r["deleted"] == ["a.md", "b.md"]  # gốc mất sau khi ghép xong
+    assert (ctx["sources"] / "a_gop.md").is_file()
+    assert not (ctx["sources"] / "a.md").exists()
+    assert not (ctx["sources"] / "b.md").exists()
+
+
+def test_merge_no_wipe_by_default(tmp_path):
+    ctx = _ctx(tmp_path)
+    (ctx["sources"] / "a.md").write_text("A", encoding="utf-8")
+    (ctx["sources"] / "b.md").write_text("B", encoding="utf-8")
+    r = _merge_action(ctx, {"files": ["a.md", "b.md"]})
+    assert r["deleted"] == []  # mặc định TẮT, gốc còn nguyên
+    assert (ctx["sources"] / "a.md").is_file()
+
+
 def test_epub_build_action_defaults_and_order(tmp_path):
     ctx = _ctx(tmp_path)
     (ctx["results"] / "chuong_10.md").write_text("# Mười", encoding="utf-8")

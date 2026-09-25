@@ -1,53 +1,58 @@
-# HỆ THỐNG TÀI LIỆU DỰ ÁN: CONTENT TRANSLATOR (NEXT-GEN)
-> **Thư mục tài liệu**: `docs/` trong dự án `content-translator`  
-> **Phiên bản**: v3.0.0 (05/09/2026) — chuẩn sống: 00, 02, 04, 06, 10, 12, 16, ROADMAP, README, CHANGELOG  
-> **Tôn chỉ tối thượng**: **Minimalist — Single-User — Hiệu Quả — Nhanh — UI Siêu Nhẹ & Thực Dụng**  
-> **Bản chất**: **"Đây là công cụ gửi nội dung cho AI và nhận bản dịch về, phục vụ duy nhất một người dùng."**
+# Hệ thống tài liệu: Content Translator
+> **Phiên bản**: v3.5.0 (25/09/2026) — sitemap liệt kê 100% file
+> **Tôn chỉ**: **Minimalist — Single-User — Hiệu Quả — Nhanh — UI Siêu Nhẹ & Thực Dụng**
+> **Bản chất**: **"Công cụ gửi nội dung cho AI và nhận bản dịch về, phục vụ duy nhất một người dùng."**
 
 ---
 
-## ⚡ HƯỚNG DẪN NHANH: CẤU HÌNH & API KEY NHẬP VÀO ĐÂU?
+## ⚡ Cấu hình & API key nhập vào đâu?
 
-1. **API Key (Gemini + OpenAI-compatible)**:
-   * Nhập trên WebUI trang Cấu Hình — keys hiện **đầy đủ**, sửa trực tiếp trong danh sách (xóa dòng = xóa key); không mask, không fingerprint (manifesto §7).
-     ```json
-     {"version": 1, "active_id": "gemini-default", "providers": [
-       {"id": "gemini-default", "type": "gemini", "api_keys": ["AIzaSyD-KEY_1"], "default_model": ""}
-     ]}
-     ```
-   * Hoặc sửa trực tiếp `config/providers.json` (đã gitignore), hoặc CLI hỏi khi thiếu.
-   * `config/keys.json` cũ (`gemini_keys`/`openai_compat_keys`) chỉ còn giá trị migration 1 chiều.
-2. **Cấu hình chung**: File `config/config.json` (`max_chunk_chars: 16000`, `api_delay_seconds`, `timeout_seconds`, `default_prompt`). Mọi lượt gọi chọn explicit provider/model, không fallback ngầm.
-3. **Database**: `workspace/app.db` (SQLite stdlib) — 3 bảng `projects/files/runs` (+ cột `author`, `description` tự migrate), chỉ index + log, không checkpoint.
-4. **Nội dung cần dịch**:
-   * WebUI: `python main.py` → http://127.0.0.1:8000 (nhớ restart server sau khi pull code — nút ↻ cuối sidebar).
-   * CLI: `python run.py input.txt output.txt` hoặc `python run.py --project {ten} --file {ten_file} --provider ... --model ...`.
-   * File dự án nằm ở `workspace/projects/{slug}/sources/` (vào) và `results/` (ra).
-   * Toàn bộ thư mục `workspace/` đã được đưa vào `.gitignore` để bảo đảm riêng tư tuyệt đối cho nội dung sách.
+1. **API Key (Gemini + OpenAI-compatible)**: nhập trên WebUI trang Cấu Hình —
+   keys hiện **đầy đủ**, sửa trực tiếp trong danh sách (xóa dòng = xóa key).
+   Hoặc sửa `config/providers.json` (đã gitignore). `config/keys.json` cũ chỉ còn
+   giá trị migration 1 chiều.
+2. **Cấu hình chung**: `config/config.json` (`max_chunk_chars: 16000`,
+   `api_delay_seconds`, `timeout_seconds`, `default_prompt`). Mọi lượt gọi chọn
+   explicit provider/model, không fallback ngầm.
+3. **Database**: `workspace/app.db` (3 bảng `projects/files/runs`, chỉ index + log,
+   không checkpoint). Toàn bộ `workspace/` đã gitignore.
+4. **Chạy**: `python main.py` → http://127.0.0.1:8000 (nhớ restart server sau khi
+   pull code — nút ↻ cuối sidebar). CLI: `python run.py input.txt output.txt`.
 
 ---
 
-## 📚 BẢN ĐỒ TÀI LIỆU TOÀN DIỆN (DOCUMENTATION SITEMAP)
+## 📚 Bản đồ tài liệu
 
-| Tập tin | Tên tài liệu | Nội dung chính |
-| :--- | :--- | :--- |
-| **[00]** | [`00_PROJECT_MANIFESTO.md`](00_PROJECT_MANIFESTO.md) | **Tôn Chỉ & Bản Tuyên Ngôn (sống, v2.5)**: READ-FIRST, single-user local, security chống-public, contract runtime SSOT (prefs + providers + error model), chính sách lib local §9. |
-| **[01]** | [`01_SILABOOK_ANALYSIS_AND_ENHANCEMENTS.md`](01_SILABOOK_ANALYSIS_AND_ENHANCEMENTS.md) | **Tham khảo non-normative**: giữ 4 giải thuật hay (`smartHardSplit` 20-80%, lọc thuật ngữ, handoff, sidebar thu gọn). Bảng định hướng FastAPI/8 trang đã bị thay thế. |
-| **[02]** | [`02_CORE_SYSTEM_AND_UI_SPECIFICATIONS.md`](02_CORE_SYSTEM_AND_UI_SPECIFICATIONS.md) | **Đặc Tả Hệ Thống (sống, v3.0.0)**: providers.json SSOT, prefs (+`default_prompt`), `guard_name` sanitize, chunk/error taxonomy, schema `app.db` (+cột meta). |
-| **[03]** | [`03_PHASE_1_DETAILED_ACTION_PLAN.md`](03_PHASE_1_DETAILED_ACTION_PLAN.md) | **Lịch sử**: Kế hoạch Phase 1 (CLI + Gemini + OpenAI-compat + app.db). **Chỉ `httpx` + stdlib!** |
-| **[04]** | [`04_PHASE_2_LEAN_WEBUI_AND_BEYOND.md`](04_PHASE_2_LEAN_WEBUI_AND_BEYOND.md) | **Đặc tả UI + API contract hiện hành (v3.0.0)**: 4 trang thực tế, bảng 38 endpoint, SSE, nghiệm thu theo hành vi mới. |
-| **[05]** | [`05_STANDALONE_PLUGINS_AND_TOOLS_GUIDE.md`](05_STANDALONE_PLUGINS_AND_TOOLS_GUIDE.md) | **Đặc tả chờ làm**: code mẫu EPUB/converter/entity-extractor (chưa có `tools/`); prompt bổ sung là mẫu tự tạo; mở rộng bằng quy ước file. |
-| **[06]** | [`06_AI_MODELS_MANAGEMENT_SPEC.md`](06_AI_MODELS_MANAGEMENT_SPEC.md) | **Đặc tả provider/model**: schema `providers.json`, FULL key mặc định (mask opt-in), live `/models` cache 5 phút, namespace validation, thinking budgets. |
-| **[08]** | [`08_PHASE_3_AND_BEYOND.md`](08_PHASE_3_AND_BEYOND.md) | **SUPERSEDED** — không dùng làm plan; phần chưa làm đã chuyển sang `16_*`. |
-| **[09]** | [`09_PHASE_2_5_COMPLETED.md`](09_PHASE_2_5_COMPLETED.md) | **Lịch sử**: hồ sơ hoàn thành Phase 2.5. |
-| **[10]** | [`10_NEXT_PHASES_AND_BACKLOG.md`](10_NEXT_PHASES_AND_BACKLOG.md) | Backlog đã rút gọn — việc chưa làm chuẩn theo `16_*`. |
-| **[11]** | [`11_PHASE_3A_IMPLEMENTATION_PLAN.md`](11_PHASE_3A_IMPLEMENTATION_PLAN.md) | **Lịch sử**: plan thực thi 3a (đã xong, checkbox đối chiếu). |
-| **[12]** | [`12_DEPLOYMENT_AND_RUNBOOK.md`](12_DEPLOYMENT_AND_RUNBOOK.md) | **Sống**: cài mới, cập nhật chống server cũ, backup, bố cục dữ liệu, sự cố thường gặp. |
-| **[13]** | [`13_BATCH_RENAME_SPECIFICATION.md`](13_BATCH_RENAME_SPECIFICATION.md) | Đặc tả tham khảo (nguồn: Novel-Translator): batch rename pattern `{N}` — ta đã triển khai **không auto-sync**. |
-| **[14]** | [`14_FILE_FILTER_SPECIFICATION.md`](14_FILE_FILTER_SPECIFICATION.md) | Đặc tả tham khảo (nguồn: Novel-Translator): filter/sort client-side — ta triển khai 2 tabs (không có tab Soát lỗi). |
-| **[15]** | [`15_PHASE_3A_PLUS_PLAN.md`](15_PHASE_3A_PLUS_PLAN.md) | **Lịch sử**: plan thực thi 3a+ v3 (đã xong, checkbox đối chiếu). |
-| **[16]** | [`16_NEXT_PHASES.md`](16_NEXT_PHASES.md) | **Backlog chuẩn duy nhất**: 3b/3c/4/5 + câu hỏi mở + danh sách không-làm. |
-| **[22]** | [`22_ARCHIVE_BACKUP_PLAN.md`](22_ARCHIVE_BACKUP_PLAN.md) | **Kế hoạch & Đặc tả Portable Project Package**: Manifest `project.json`, export/import/archive/restore thống nhất, format zip độc lập. |
-| **[23]** | [`23_UI_STYLE_GUIDE.md`](23_UI_STYLE_GUIDE.md) | **Đặc Tả Thiết Kế Giao Diện & Style Guide (v3.4.1)**: Nguyên tắc hiện đại, tối giản, zero-animation, bảng màu tokens, typography, component controls 34px, checklist chuẩn cho tính năng mới. |
-| **[ROADMAP]** | [`ROADMAP.md`](ROADMAP.md) | Lộ trình + hồ sơ hoàn thành v2.5 → 3a + checkpoint/OCR hoãn. |
-| **[wip/]** | `wip/` | Nháp + lịch sử (`del_*` giữ nguyên). `UI3.md` trống. Quy ước công nghệ UI cũ ở `UI_TECHNOLOGY_*.md`. |
+### Sống (mặt tiền — đọc hàng ngày)
+
+| File | Nội dung | Trạng thái |
+|---|---|---|
+| [`00_PROJECT_MANIFESTO.md`](00_PROJECT_MANIFESTO.md) | Tôn chỉ & contract tối cao — **READ-FIRST** | sống, v2.5 |
+| [`02_CORE_SYSTEM_AND_UI_SPECIFICATIONS.md`](02_CORE_SYSTEM_AND_UI_SPECIFICATIONS.md) | Đặc tả lõi: providers SSOT, prefs, error taxonomy, `app.db` | sống, v3.0.0 |
+| [`04_PHASE_2_LEAN_WEBUI_AND_BEYOND.md`](04_PHASE_2_LEAN_WEBUI_AND_BEYOND.md) | Đặc tả UI + API contract, SSE | sống — cần rà soát bảng endpoint với `main.py` hiện tại |
+| [`06_AI_MODELS_MANAGEMENT_SPEC.md`](06_AI_MODELS_MANAGEMENT_SPEC.md) | Đặc tả provider/model | sống |
+| [`12_DEPLOYMENT_AND_RUNBOOK.md`](12_DEPLOYMENT_AND_RUNBOOK.md) | Cài mới, cập nhật, backup, sự cố | sống |
+| [`23_UI_STYLE_GUIDE.md`](23_UI_STYLE_GUIDE.md) | Style guide: zero-animation, tokens, controls 34px | sống, v3.4.1 |
+| [`ROADMAP.md`](ROADMAP.md) | Lịch sử release v2.5 → 3.5.0 + mục ★ "Việc cần làm tiếp theo" | sống |
+| [`BACKLOG.md`](BACKLOG.md) | **Việc chưa làm duy nhất** (gộp từ 10+16+21) | sống |
+| [`25_BAO_CAO_DANH_GIA_TOAN_DIEN.md`](25_BAO_CAO_DANH_GIA_TOAN_DIEN.md) | Báo cáo đánh giá toàn diện mã nguồn & UI 18/09/2026 (soát xét sau phản biện 19/09) | sống |
+| [`26_KE_HOACH_THI_CONG_3_GIAI_DOAN.md`](26_KE_HOACH_THI_CONG_3_GIAI_DOAN.md) | Kế hoạch thi công v2 — thứ tự 8 bước đã duyệt, bảng trọng tài phản biện | sống (đã thi công xong, xem 28) |
+| [`27_KE_HOACH_WORKBENCH_BIEN_TAP_AI.md`](27_KE_HOACH_WORKBENCH_BIEN_TAP_AI.md) | Đề xuất trang Workbench biên tập & xử lý AI — **chưa triển khai** | sống (chờ duyệt) |
+| [`28_BAN_GIAO_THI_CONG_8_BUOC.md`](28_BAN_GIAO_THI_CONG_8_BUOC.md) | Bàn giao thi công 8 bước 19/09: nhật ký từng bước + checklist test tay B1–B9 | sống |
+| [`29_BAO_CAO_GOP_FILE_LIST_VA_DIALOG_CONG_CU.md`](29_BAO_CAO_GOP_FILE_LIST_VA_DIALOG_CONG_CU.md) | Gộp file-list + 4 công cụ file thành nút/`<dialog>` (Bước 5 dọn `#v-tools` còn dở) | sống |
+
+### Lưu trữ (đọc khi cần tra cứu — không xóa)
+
+| Thư mục | Nội dung |
+|---|---|
+| [`archive/plans-done/`](archive/plans-done/) | 9 plan đã hoàn thành: 03, 08, 09, 11, 15, 17, 18, 20, 22 |
+| [`archive/reference/`](archive/reference/) | 6 spec tham khảo non-normative: 01, 05, 13, 14, 19, `EDITOR_*` |
+| [`archive/reports/`](archive/reports/) | 2 báo cáo phiên: `BAO_CAO_*`, 24 |
+| [`archive/superseded/`](archive/superseded/) | 3 backlog/proposal cũ (10, 16, 21) — đã gộp vào `BACKLOG.md` |
+| [`archive/wip/`](archive/wip/) | 12 nháp `del_*` cũ |
+
+### Quy ước
+
+- Contract sống ở mặt tiền; plan-done/spec-cũ/báo cáo-phiên xuống `archive/`.
+- Backlog duy nhất là `BACKLOG.md` (không mở file backlog thứ hai).
+- Thêm tài liệu sống mới: đặt số tiếp theo (`30_*`), ghi 1 dòng vào bảng trên.

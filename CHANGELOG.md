@@ -4,11 +4,41 @@ Mọi thay đổi đáng chú ý của dự án được ghi tại đây, theo
 [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/) và
 [Semantic Versioning](https://semver.org/lang/vi/).
 
-## [Unreleased]
+## [3.5.0] - 2026-09-25 — Tái cấu trúc lõi 8 bước & gộp công cụ file vào cột Tập tin
+
+> Hồ sơ thi công: `docs/26_*` (kế hoạch) → `docs/28_*` (bàn giao + checklist test tay) → `docs/29_*` (gộp file-list).
+
+### Added
+- Shift-click chọn dãy file từ trên xuống ở cả 2 danh sách (Biên dịch + Công cụ): click 1 file rồi Shift-click file khác để chọn cả dãy; cả 2 list dùng chung 1 khối render/toggle (`renderFileRows`/`fileListTog`/`fileListSelAll` trong `web/js/batch.js`).
+- Pane nguồn (`#tSrc`) thành editor đầy đủ (`contenteditable`, sửa/Ctrl+A/Copy như pane kết quả): paste chặn rich-text + gõ là xả highlight tìm kiếm ở cả 2 pane; nhớ bấm Lưu trước khi Gửi AI vì server dịch file trên đĩa.
+- Nhớ dự án đang làm qua F5/restart server (`localStorage ct_proj`; trang Công cụ hưởng ké vì dùng chung selector); project đã mất thì về dòng đầu.
+- Hỏi giữ lại khi F5/đóng tab/restart mà pane Nguồn/Kết quả hoặc prompt còn edit chưa lưu (`beforeunload`, chỉ hỏi khi thật sự bẩn).
+- Xóa file có lựa chọn rõ: dialog cho chọn chỉ xóa bên đang xem (mặc định, an toàn) hoặc xóa cả cặp cùng tên; API `DELETE .../files` thêm `side=sources|results` optional (vắng = cả cặp như cũ); xóa 1 bên giữ row index.
+- Đổi tên 1 file có lựa chọn như xóa: mặc định chỉ bên đang xem, có cặp bên kia thì hỏi cả cặp hay 1 bên; API `POST .../rename` thêm `side` optional (đổi nhiều file vốn đã 1 bên).
+- Nút tải về ở cả 2 editor (giữa Copy và Lưu): tải nội dung đang hiển thị về máy client-side; pane còn edit chưa lưu thì hỏi trước (tải bản hiển thị hay hủy để Lưu); header Nguồn có thêm nút Copy.
+- Sửa lỗi nghiêm trọng: quản lý dự án trắng trơn sau restart do edit trước xóa nhầm helper `esc()` dùng chung; khóa bằng `node tests/test_boot.mjs` (smoke-test boot-path trình duyệt).
+- 4 nút công cụ file ngay tại cột Tập tin (Biên dịch): Ghép/Chia/Đổi dạng mở `<dialog>` riêng, EPUB xác nhận trực tiếp — gom file đã chọn ở tab hiện tại, tên sách + tác giả tự lấy theo dự án (không nhập tay, không còn "trống = cả results/"); dùng chung 1 helper `web/js/filetools.js`, selection trỏ sang file vừa sinh, convert xóa gốc thì gỡ tham chiếu editor kẻo mồ côi; khối bật/tắt plugin (Card E) chuyển sang `settings.js`.
+- Khối công cụ file dời cạnh nút Gửi AI (di chuyển cả khối `#wFileTools` được); Ghép/Chuyển đổi dùng radio thay dropdown, Ghép thêm checkbox xóa file gốc (backend `_merge_action` hỗ trợ `delete_source`, chỉ xóa sau khi ghi xong); mỗi dialog có log tiến trình riêng; EPUB mở dialog sửa tiêu đề/tác giả (prefill theo dự án); header cột Tập tin thêm nút tải lại danh sách (trái nút lọc).
+- Cờ "gán theo vị trí" khi ghép: file do AI làm mất marker được gắn nhãn `"— gán theo vị trí, kiểm tra lại"` + dòng cảnh báo mở Diff (`split_output` trả `(dict, guessed)`).
+- Hồ sơ tài liệu mới mặt tiền: `docs/25_*` (đánh giá toàn diện), `docs/26_*` (kế hoạch 8 bước), `docs/27_*` (đề xuất Workbench — **chưa triển khai**), `docs/28_*` (bàn giao + checklist test tay), `docs/29_*` (gộp file-list); `docs/BACKLOG.md` là backlog duy nhất.
+
+### Fixed
+- Bấm tên dự án ở tab Dự án không còn báo oan "Chọn dự án đang làm trước": `goWS` gọi `setProject` trước rồi mới chuyển tab (guard sidebar chỉ cho qua khi project đã set).
+- F5/restart server tự mở lại đúng dự án đang làm: boot retry tối đa ~8 giây khi server chưa lên thay vì bỏ cuộc ngay; hết retry mới báo bấm Làm mới.
+- Nút tải lại danh sách tập tin dời hẳn vào header cột Tập tin (trái nút lọc), xóa nút `↻` trùng ở hàng tên dự án.
 
 ### Changed
 - Convert txt/md → html: mỗi dòng không rỗng là 1 `<p>` riêng, bỏ `<br/>` (AI trả về lúc 1 dòng lúc 2 dòng không còn dính khối).
 - Preview Markdown tách `\n` đơn thành đoạn trước `marked.parse` để khớp file HTML đã convert.
+- **Đổi hành vi có chủ đích:** file nguồn lỗi encoding không còn được dịch với ký tự thay thế `` mà bị từ chối ngay (`read_source` strict UTF-8; API giữ nguyên contract đọc-lỗi → 404, message hướng dẫn lưu lại UTF-8). Cứu dữ liệu cũ: mở file bằng editor (VS Code/Notepad) và lưu lại UTF-8 rồi dịch tiếp; không có convert tự động.
+- Gửi AI 1 file không còn mở dialog; kết quả single-file server đã auto-lưu (UI báo đúng, không còn "Bấm Lưu Vào File"); gỡ lệnh lưu thừa sau bulk (giữ `chunk_count` thật trong DB); gộp 2 nút Dịch lại/Xóa trắng thành 1.
+- Nav 1-project: bỏ dropdown chọn project ở trang Biên dịch (tên project + nút "Đổi dự án"); sidebar Biên dịch mở đúng project đang làm; đổi tab không xóa selection; selection dùng chung Biên dịch ↔ Công cụ theo project; đổi project luôn xóa selection và hỏi trước khi pane còn nháp chưa lưu.
+- Phím tắt trang Biên dịch (Cmd lẫn Ctrl): Enter=Gửi, S=Lưu kết quả, F=Tìm kiếm, Esc=đóng dialog; filter model không còn reset lặng lẽ lựa chọn đang dùng (hiện badge "đang dùng … (ẩn bởi lọc)").
+- **Tách lõi:** mới `core/translate_service.py` (đi phối split/prompt/run/persist — `main.py` 1.605 → 1.434 dòng), `core/provider_catalog.py` (đọc model catalog, manager −200 dòng), `core/ai_base.py` (`BaseAIClient` + `AIResponseError(code)` thay check chuỗi); gộp 2 closure `emit()` trùng thành `Handler._emit_sse`.
+- **Ghi config an toàn hơn:** `atomic_write_json()` dùng chung cho `providers.json`/`config.json`/`plugins.json` (validator nhận object, giữ mode file, backup `.bak` best-effort); xóa 5 accessor `keys.json` đã chết (giữ `_migrate_legacy` cho máy nâng cấp); cả 2 DB SQLite thêm `PRAGMA busy_timeout=5000` (chờ thay vì ném "database is locked"; WAL hoãn).
+- `scan_project_files(slug, max_chars)` thành bắt buộc, `file_handler` không tự đọc config nữa (dứt điểm import vòng `AppConfig`); 3 route import/restore/reindex đọc config 1 lần; upload dùng chung `self._parse_multipart` (bỏ `rsplit` đoán boundary).
+- **Dọn tài liệu (không xóa file nào):** 9 plan đã xong → `docs/archive/plans-done/`, spec tham khảo → `archive/reference/`, báo cáo phiên → `archive/reports/`, backlog/proposal cũ → `archive/superseded/`, nháp `del_*` → `archive/wip/`; `docs/wip/` giải thể; `docs/BACKLOG.md` thành nơi duy nhất ghi việc chưa làm.
+- Bộ test 237 → **263 passed** (+`test_ai_contract`, `test_translate_service`); thêm smoke-test boot trình duyệt `tests/test_boot.mjs` và `tests/test_sel_range.mjs` (node `.mjs` 4/4, `node --check` toàn bộ JS sạch).
 
 ## [3.4.1] - 2026-09-12 — Chuẩn hóa Style Guide & Hiện đại hóa toàn diện giao diện WebUI
 

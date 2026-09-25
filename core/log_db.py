@@ -36,6 +36,7 @@ def _connect(db_path: Path = LOG_DB_PATH) -> sqlite3.Connection:
     db_path = Path(db_path)
     db_path.parent.mkdir(parents=True, exist_ok=True)
     con = sqlite3.connect(db_path)
+    con.execute("PRAGMA busy_timeout=5000;")  # như app_db: chờ thay vì ném lock; WAL hoãn
     con.executescript(_SCHEMA)
     con.commit()
     return con

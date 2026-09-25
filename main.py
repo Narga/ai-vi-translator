@@ -6,7 +6,6 @@ Backend: stdlib http.server, 1 phiên dịch in-flight, SSE dịch tuần tự.
 CLI (run.py) chỉ là tính năng phụ.
 """
 
-import asyncio
 import datetime
 import json
 import logging
@@ -25,10 +24,10 @@ from core.log_db import clear_events, log_event, query_events
 from core.chunker import split_text
 from core.config import AppConfig
 from core.errors import TranslateCancelled
-from core.quality import warn_output
 from core.file_handler import SafeFileHandler, atomic_write_text
 from core.prompt_engine import PromptEngine
 from core.provider_manager import AIProviderManager
+from core import translate_service as svc  # orchestration split/prompt/run (B7)
 from run import build_client
 
 logger = logging.getLogger(__name__)
@@ -53,25 +52,6 @@ def _restart_args() -> list:
     if sys.argv and sys.argv[0] not in ("-c", ""):
         return [exe, str(Path(sys.argv[0]).resolve()), *sys.argv[1:]]
     return [exe, *sys.argv]
-
-
-def _glossary_for_chunk(slug: str, chunk: str) -> str:
-    """Lọc assets/glossary.txt chỉ lấy dòng có từ gốc xuất hiện trong chunk."""
-    try:
-        gfile = SafeFileHandler().require_project_dir(slug) / "assets" / "glossary.txt"
-    except (ValueError, FileNotFoundError):
-        return ""
-    if not gfile.exists():
-        return ""
-    hits = []
-    for line in gfile.read_text(encoding="utf-8", errors="replace").splitlines():
-        s = line.strip()
-        if not s or s.startswith("#") or "=" not in s:
-            continue
-        term = s.split("=", 1)[0].strip()
-        if term and term in chunk:
-            hits.append("- " + s)
-    return "\n".join(hits)
 
 
 def _upsert_file(project: str, filename: str, chars: int, chunks: int, status: str):
@@ -150,9 +130,10 @@ def ensure_portable_projects(fh=None, con=None):
             con.close()
 
 
-def _reindex_project(slug):
-    """Quét lại files rows từ filesystem. Trả số rows. Dùng sau import/restore + endpoint."""
-    rows = SafeFileHandler().scan_project_files(slug)
+def _reindex_project(slug, max_chars):
+    """Quét lại files rows từ filesystem. Trả số rows. Dùng sau import/restore + endpoint.
+    max_chars do route đọc từ config 1 nơi (file_handler không tự đọc AppConfig)."""
+    rows = SafeFileHandler().scan_project_files(slug, max_chars)
     for name, status, chunks, chars in rows:
         _upsert_file(slug, name, chars, chunks, status)
     return len(rows)
@@ -224,110 +205,6 @@ def _event_label(m, files: list) -> str:
     return f"{base}: all"
 
 
-def _build_prompts(project: str, chunks: list, base_tpl: str, extras: list) -> list:
-    """Dựng prompt từng chunk (glossary lọc theo chunk). Dùng chung translate + merge."""
-    out = []
-    for ch in chunks:
-        p = base_tpl.replace("{{source_text}}", ch).replace(
-            "{{glossary_terms}}", _glossary_for_chunk(project, ch))
-        for e in extras:
-            p += "\n\n" + e
-        out.append(p)
-    return out
-
-
-def _split_marked(text: str, files: list):
-    """Chia output gộp về từng file theo marker `===== FILE: name =====`.
-    Trả ({fname: segment}, [(start, end, fname), ...]). File không có marker
-    thì không có key (caller fallback). Marker line không tính vào nội dung."""
-    out, regs, cur, buf, seg_start = {}, [], None, [], 0
-    pos = 0
-    for line in text.split("\n"):
-        s = line.strip()
-        name = None
-        if s.startswith("===== FILE:") and s.endswith("====="):
-            mid = s[len("===== FILE:"):-len("=====")].strip()
-            if mid in files:
-                name = mid
-            else:
-                for f in files:
-                    if f and f in s:
-                        name = f
-                        break
-        if name is not None:
-            if cur is not None:
-                out[cur] = "\n".join(buf).strip()
-                regs.append((seg_start, pos, cur))
-            cur, buf = name, []
-            seg_start = pos + len(line) + 1
-        else:
-            buf.append(line)
-        pos += len(line) + 1
-    if cur is not None:
-        out[cur] = "\n".join(buf).strip()
-        regs.append((seg_start, pos, cur))
-    return out, regs
-
-
-def _split_output(outs: list, seg_names: list, files: list) -> dict:
-    """Gộp output rồi chia về từng file: ưu tiên marker; file thiếu marker chỉ nhận
-    chunk chưa nằm trong region của file khác (không double-count). Heuristic —
-    AI giữ marker thì chia chính xác."""
-    full = "\n\n".join(outs)
-    marked, regs = _split_marked(full, files)
-    if set(marked) >= set(files):
-        return {f: marked[f] for f in files}
-    res = dict(marked)
-    cur = 0
-    for o, segs_ in zip(outs, seg_names):
-        at = full.find(o, cur)
-        if at < 0:
-            continue
-        cur = at + len(o)
-        f0 = (segs_ or [None])[0]
-        if f0 not in files or f0 in res:
-            continue
-        if any(s <= at and at + len(o) <= e and rf != f0 for s, e, rf in regs):
-            continue
-        res[f0] = ((res.get(f0, "") + "\n\n" + o).strip() if res.get(f0) else o)
-    return {f: res.get(f, "") for f in files}
-
-
-def _attribute(chunks: list, joined: str, segs: list) -> list:
-    """Map mỗi chunk -> danh sách file nó trải qua (thường 1, chunk gộp có thể 2+)."""
-    out, cur = [], 0
-    for ch in chunks:
-        at = joined.find(ch, cur)
-        if at < 0:
-            out.append([])
-            continue
-        cur = at + len(ch)
-        out.append([f for f, s, e in segs if s < at + len(ch) and at < e])
-    return out
-
-
-async def _run_chunks(client, prompts: list, seg_names: list, delay: float,
-                      nkeys: int, emit, cancel=None) -> list:
-    """Chạy tuần tự từng prompt, emit progress/chunk. Dùng chung translate + merge."""
-    outs = []
-    for i, p in enumerate(prompts, 1):
-        if cancel is not None and cancel.is_set():
-            raise TranslateCancelled("Đã hủy bởi người dùng")
-        if i > 1 and delay > 0:
-            await asyncio.sleep(delay)  # giãn request, tránh 429
-        seg = seg_names[i - 1] if seg_names else []
-
-        def _progress(attempt, key_idx, _i=i, _seg=seg):
-            emit("progress", {"i": _i, "n": len(prompts), "attempt": attempt,
-                              "key": key_idx + 1, "keys": nkeys,
-                              "file": (_seg or [None])[0], "files": _seg})
-
-        outs.append(await client.translate_chunk(p, on_attempt=_progress, abort=cancel))
-        emit("chunk", {"i": i, "n": len(prompts), "text": outs[-1],
-                       "file": (seg or [None])[0], "files": seg})
-    return outs
-
-
 class Handler(BaseHTTPRequestHandler):
     # Ranh giới R2#archi — mọi endpoint file tuân thủ:
     # validation/sanitize: core.fileops.guard_name (NFC, rỗng, traversal)
@@ -335,7 +212,7 @@ class Handler(BaseHTTPRequestHandler):
     # database: _upsert/_delete/_rename_file_row, _delete_project_rows
     # HTTP response: _json/_err (không đoán path ở handler, không tự xử conflict riêng)
     # SSE session: _translate_lock + _active_job + _cancel_event, giải phóng ở finally
-    server_version = "ContentTranslator/3.4.1"
+    server_version = "ContentTranslator/3.5.0"
 
     # ---- helpers ----
     def _json(self, obj, status=200):
@@ -348,6 +225,17 @@ class Handler(BaseHTTPRequestHandler):
 
     def _err(self, msg, status=400):
         self._json({"error": msg}, status)
+
+    def _emit_sse(self, event, payload):
+        """Ghi 1 SSE event + flush. Dùng chung translate + merge (B7 gộp closure trùng).
+        Kết nối đứt -> TranslateCancelled để service dừng phiên sạch."""
+        line = f"event: {event}\ndata: {json.dumps(payload, ensure_ascii=False)}\n\n"
+        try:
+            self.wfile.write(line.encode("utf-8"))
+            self.wfile.flush()
+        except (BrokenPipeError, ConnectionResetError) as e:
+            logger.debug("emit(): kết nối đứt (%s), dừng lặng lẽ", type(e).__name__)
+            raise TranslateCancelled("Client đã ngắt kết nối giữa phiên")
 
     def _body_json(self):
         try:
@@ -440,7 +328,7 @@ class Handler(BaseHTTPRequestHandler):
         fh = SafeFileHandler()
 
         if u.path == "/api/health":
-            return self._json({"ok": True, "version": "3.4.1", "started_at": _STARTED_AT})
+            return self._json({"ok": True, "version": "3.5.0", "started_at": _STARTED_AT})
 
         if u.path == "/api/plugins":
             from plugins import list_status
@@ -780,7 +668,9 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 Path(tmp).write_bytes(file_content)
                 with _archive_lock:
-                    slug, meta, rows = SafeFileHandler().import_package(tmp, slug_param, policy)
+                    cfg = AppConfig().get_config()
+                    slug, meta, rows = SafeFileHandler().import_package(
+                        tmp, slug_param, policy, max_chars=cfg["max_chunk_chars"])
                     _save_project_meta(slug, meta.get("title", ""),
                                        meta.get("author", ""), meta.get("description", ""))
                     for name, status, chunks, chars in rows:
@@ -874,7 +764,8 @@ class Handler(BaseHTTPRequestHandler):
         if u.path.startswith("/api/projects/") and u.path.endswith("/reindex"):
             slug = urllib.parse.unquote(u.path[len("/api/projects/"):-len("/reindex")].strip("/"))
             try:
-                return self._json({"files": _reindex_project(slug)})
+                cfg = AppConfig().get_config()
+                return self._json({"files": _reindex_project(slug, cfg["max_chunk_chars"])})
             except FileNotFoundError as e:
                 return self._err(str(e), 404)
             except ValueError as e:
@@ -892,14 +783,16 @@ class Handler(BaseHTTPRequestHandler):
                 length = 0
             raw = self.rfile.read(length) if length else b""
             fname, content = None, None
-            if "multipart/form-data" in ctype and 'name="file"' in raw.decode("utf-8", "replace"):
-                # parse tối thiểu 1 file field (giữ nguyên bytes gốc)
-                head, _, body = raw.partition(b"\r\n\r\n")
-                htxt = head.decode("utf-8", "replace")
-                m = re.search(r'filename="([^"]+)"', htxt)
-                fname = Path(m.group(1)).name if m else None
-                content = body.rsplit(b"\r\n--", 1)[0] if fname else None
-            else:  # raw bytes + ?filename=
+            if "multipart/form-data" in ctype and "boundary=" in ctype:
+                # dùng chung parser (binary-safe tương đối): cấm rsplit mù vì file
+                # nhị phân có thể chứa sequence boundary (22 §7, 26 v2 B8b)
+                boundary = ctype.split("boundary=")[-1].strip().strip('"').encode()
+                try:
+                    _, (mname, content) = self._parse_multipart(raw, boundary)
+                    fname = Path(mname).name
+                except ValueError:
+                    fname, content = None, None
+            else:  # raw bytes + ?filename= (đường nóng của wsUpload, giữ nguyên)
                 q = urllib.parse.parse_qs(u.query)
                 fname = q.get("filename", [""])[0]
                 content = raw
@@ -958,7 +851,10 @@ class Handler(BaseHTTPRequestHandler):
                 with _archive_lock:
                     fh3 = SafeFileHandler()
                     src = fh3._archive_path(fname)  # validate trước (400/404)
-                    slug, meta, rows = fh3.import_package(src, None, "cancel")  # restore = import; trùng → 409
+                    cfg = AppConfig().get_config()
+                    slug, meta, rows = fh3.import_package(
+                        src, None, "cancel",  # restore = import; trùng → 409
+                        max_chars=cfg["max_chunk_chars"])
                     _save_project_meta(slug, meta.get("title", ""),
                                        meta.get("author", ""), meta.get("description", ""))
                     for name, status, chunks, chars in rows:
@@ -997,14 +893,18 @@ class Handler(BaseHTTPRequestHandler):
             if data is None:
                 return self._err("JSON không hợp lệ")
             old, new = (data.get("old") or "").strip(), (data.get("new") or "").strip()
+            side = data.get("side") or None  # None = cả cặp (tương thích cũ)
+            if side not in (None, "sources", "results"):
+                return self._err("side phải là sources|results")
             if _job_blocks(slug, old):
                 return self._err("File đang dịch, chờ xong rồi đổi tên.", 409)
             try:
                 fh = SafeFileHandler()
-                pairs = fh.rename_paired(slug, old, new)  # [(side, newname)], va chạm -> _conflict
-                # --- database: cùng tên mọi bên thì rename row, lệch thì dựng lại ---
+                pairs = fh.rename_paired(slug, old, new, side)  # [(side, newname)], va chạm -> _conflict
+                # --- database: tên cũ còn bên kia (đổi 1 bên) thì dựng lại, hết hẳn thì rename row ---
                 newnames = {n for _, n in pairs}
-                if len(newnames) == 1:
+                still = fh.get_source_path(slug, old).is_file() or fh.get_output_path(slug, old).is_file()
+                if len(newnames) == 1 and not still:
                     _rename_file_row(slug, old, pairs[0][1])
                 else:
                     _delete_file_row(slug, old)
@@ -1293,9 +1193,10 @@ class Handler(BaseHTTPRequestHandler):
                 dp = data["default_prompt"]
                 if isinstance(dp, str) and dp.strip().endswith(".txt") and "/" not in dp:
                     cfg["default_prompt"] = dp.strip()
+            from core.fileops import atomic_write_json
             from pathlib import Path as _P
-            atomic_write_text(_P(__file__).resolve().parent / "config" / "config.json",
-                              json.dumps(cfg, indent=2, ensure_ascii=False))
+            atomic_write_json(_P(__file__).resolve().parent / "config" / "config.json",
+                              cfg)  # atomic + .bak (nâng chuẩn so với ghi trực tiếp cũ)
             return self._json({"ok": True})
 
         return self._err("Không tìm thấy", 404)
@@ -1318,12 +1219,15 @@ class Handler(BaseHTTPRequestHandler):
 
         if u.path.startswith("/api/projects/") and u.path.endswith("/files"):
             slug = urllib.parse.unquote(u.path[len("/api/projects/"):-len("/files")].strip("/"))
-            fname = urllib.parse.parse_qs(u.query).get("filename", [""])[0]
+            q = urllib.parse.parse_qs(u.query)
+            fname = q.get("filename", [""])[0]
+            side = q.get("side", [None])[0] or None  # None = cả cặp (tương thích cũ)
             if _job_blocks(slug, fname):
                 return self._err("File đang dịch, chờ xong rồi xóa.", 409)
             try:
-                SafeFileHandler().delete_file(slug, fname)
-                _delete_file_row(slug, fname)
+                SafeFileHandler().delete_file(slug, fname, side)
+                if side is None:
+                    _delete_file_row(slug, fname)  # xóa 1 bên: file còn bên kia nên giữ row index
                 return self._json({"ok": True})
             except FileNotFoundError as e:
                 return self._err(str(e), 404)
@@ -1420,21 +1324,8 @@ class Handler(BaseHTTPRequestHandler):
         _cancel_event.clear()
 
         try:
-            fh = SafeFileHandler()
-            text = fh.read_source(project, fname)
+            plan = svc.prepare_single(SafeFileHandler(), project, fname, cfg, prompt_name, extra)
         except (ValueError, FileNotFoundError) as e:
-            _translate_lock.release()
-            return self._err(str(e), 404)
-
-        chunks = split_text(text, max_chars=cfg["max_chunk_chars"])
-        if not chunks:
-            _translate_lock.release()
-            return self._err("File nguồn rỗng")
-        try:
-            eng = PromptEngine()
-            base_tpl = eng.load_prompt(prompt_name)
-            extras = [eng.load_prompt(e) for e in extra]
-        except FileNotFoundError as e:
             _translate_lock.release()
             return self._err(str(e), 404)
 
@@ -1444,34 +1335,24 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         _active_job = (project, fname)  # sau mọi pre-check — finally luôn dọn
 
-        def emit(event, payload):
-            line = f"event: {event}\ndata: {json.dumps(payload, ensure_ascii=False)}\n\n"
-            try:
-                self.wfile.write(line.encode("utf-8"))
-                self.wfile.flush()
-            except (BrokenPipeError, ConnectionResetError) as e:
-                logger.debug("emit(): kết nối đứt (%s), dừng lặng lẽ", type(e).__name__)
-                raise TranslateCancelled("Client đã ngắt kết nối giữa phiên")
+        _fh = SafeFileHandler()
+
+        def _persist(p, f, content, n):
+            _persist_output(_fh, p, f, content, n,
+                            provider["id"], model, _file_id(p, f))
 
         try:
             client = build_client(provider, model, keys, cfg["timeout_seconds"])
-            prompts = _build_prompts(project, chunks, base_tpl, extras)
-            outs = asyncio.run(_run_chunks(client, prompts, [[fname]] * len(prompts),
-                                           cfg.get("api_delay_seconds", 2.0), len(keys), emit,
-                                           cancel=_cancel_event))
-            output = "\n\n".join(outs)
-            _persist_output(fh, project, fname, output, len(chunks),
-                            provider["id"], model, _file_id(project, fname))
-            warns = [{"i": i + 1, "warnings": w}
-                     for i, (ch, o) in enumerate(zip(chunks, outs))
-                     if (w := warn_output(ch, o))]
-            emit("done", {"chars": len(output.encode("utf-8")), "warnings": warns})
+            self._emit_sse("done", svc.execute_single(plan, client=client, nkeys=len(keys),
+                                                      cfg=cfg, persist=_persist,
+                                                      emit=self._emit_sse,
+                                                      cancel=_cancel_event))
         except TranslateCancelled as e:
             log_run(provider["id"], model, "cancelled", str(e), file_id=_file_id(project, fname))
-            emit("error", {"error": str(e), "cancelled": True})
+            self._emit_sse("error", {"error": str(e), "cancelled": True})
         except (ConnectionError, TimeoutError, RuntimeError, ValueError, OSError) as e:
             log_run(provider["id"], model, "error", str(e), file_id=_file_id(project, fname))
-            emit("error", {"error": str(e)})
+            self._emit_sse("error", {"error": str(e)})
         finally:
             _active_job = None
             _translate_lock.release()
@@ -1494,35 +1375,9 @@ class Handler(BaseHTTPRequestHandler):
         global _active_job
         _cancel_event.clear()
 
-        fh = SafeFileHandler()
-        parts = []
-        for f in files:
-            try:
-                parts.append((f, fh.read_source(project, f)))
-            except (ValueError, FileNotFoundError) as e:
-                _translate_lock.release()
-                return self._err(str(e), 404)
-
-        pieces, segs, pos = [], [], 0
-        for idx, (f, c) in enumerate(parts):
-            head = f"===== FILE: {f} =====\n\n"
-            if idx:
-                pieces.append("\n\n")
-                pos += 2
-            segs.append((f, pos, pos + len(head) + len(c)))
-            pieces.append(head + c)
-            pos += len(head) + len(c)
-        joined = "".join(pieces)
-
-        chunks = split_text(joined, max_chars=cfg["max_chunk_chars"])
-        if not chunks:
-            _translate_lock.release()
-            return self._err("File nguồn rỗng")
         try:
-            eng = PromptEngine()
-            base_tpl = eng.load_prompt(prompt_name)
-            extras = [eng.load_prompt(e) for e in extra]
-        except FileNotFoundError as e:
+            plan = svc.prepare_merge(SafeFileHandler(), project, files, cfg, prompt_name, extra)
+        except (ValueError, FileNotFoundError) as e:
             _translate_lock.release()
             return self._err(str(e), 404)
 
@@ -1532,47 +1387,30 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         _active_job = (project, list(files))
 
-        def emit(event, payload):
-            line = f"event: {event}\ndata: {json.dumps(payload, ensure_ascii=False)}\n\n"
-            try:
-                self.wfile.write(line.encode("utf-8"))
-                self.wfile.flush()
-            except (BrokenPipeError, ConnectionResetError) as e:
-                logger.debug("emit(): kết nối đứt (%s), dừng lặng lẽ", type(e).__name__)
-                raise TranslateCancelled("Client đã ngắt kết nối giữa phiên")
+        _fh = SafeFileHandler()
+
+        def _persist(p, f, content, n):
+            _persist_output(_fh, p, f, content, n,
+                            provider["id"], model, _file_id(p, f))
 
         try:
             client = build_client(provider, model, keys, cfg["timeout_seconds"])
-            prompts = _build_prompts(project, chunks, base_tpl, extras)
-            seg_names = _attribute(chunks, joined, segs)
-            outs = asyncio.run(_run_chunks(client, prompts, seg_names,
-                                           cfg.get("api_delay_seconds", 2.0), len(keys), emit,
-                                           cancel=_cancel_event))
-            parts_out = _split_output(outs, seg_names, files)
-            src_map = dict(parts)
-            saved, failed = [], []
-            for f in files:
-                try:
-                    content = parts_out.get(f, "")
-                    _persist_output(fh, project, f, content, 0,
-                                    provider["id"], model, _file_id(project, f))
-                    saved.append({"file": f, "chars": len(content.encode("utf-8")),
-                                  "warnings": warn_output(src_map.get(f, ""), content)})
-                except OSError as e:
-                    failed.append({"file": f, "error": str(e)})
-            if failed:
+            res = svc.execute_merge(plan, client=client, nkeys=len(keys), cfg=cfg,
+                                    persist=_persist, emit=self._emit_sse,
+                                    cancel=_cancel_event)
+            if res.get("partial"):
                 log_run(provider["id"], model, "error",
-                        f"merge partial: {len(saved)} ok, {len(failed)} fail")
-                emit("error", {"error": f"Một số file lỗi: {', '.join(x['file'] for x in failed)}",
-                               "saved": saved, "failed": failed})
+                        f"merge partial: {len(res['saved'])} ok, {len(res['failed'])} fail")
+                self._emit_sse("error", {"error": f"Một số file lỗi: {', '.join(x['file'] for x in res['failed'])}",
+                                         "saved": res["saved"], "failed": res["failed"]})
             else:
-                emit("done", {"chars": sum(len(o) for o in outs), "chunks": len(outs), "files": saved})
+                self._emit_sse("done", res)
         except TranslateCancelled as e:
             log_run(provider["id"], model, "cancelled", str(e))
-            emit("error", {"error": str(e), "cancelled": True})
+            self._emit_sse("error", {"error": str(e), "cancelled": True})
         except (ConnectionError, TimeoutError, RuntimeError, ValueError, OSError) as e:
             log_run(provider["id"], model, "error", str(e))
-            emit("error", {"error": str(e)})
+            self._emit_sse("error", {"error": str(e)})
         finally:
             _active_job = None
             _translate_lock.release()

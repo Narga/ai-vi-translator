@@ -1,7 +1,44 @@
 # LỘ TRÌNH PHÁT TRIỂN TƯƠNG LAI (FUTURE ROADMAP)
 > **Tài liệu**: Lưu trữ các tính năng nâng cao được dời lại từ Phase 1 & Phase 2 nhằm giữ cho lõi gửi–nhận của dự án luôn tinh gọn, nhẹ và không phát sinh lỗi.  
 > **Địa chỉ**: `docs/ROADMAP.md`
-> **Phiên bản**: v3.4.1 (12/09/2026) — Chuẩn hóa Style Guide & Hiện đại hóa toàn diện giao diện WebUI (hồ sơ `docs/23_UI_STYLE_GUIDE.md`); backlog chuẩn ở `docs/16_NEXT_PHASES.md`; Phase 6 (`docs/21_PHASE_6_UI_POLISH_PROPOSAL.md`).
+> **Phiên bản**: v3.5.0 (25/09/2026) — Tái cấu trúc lõi 8 bước & gộp công cụ file vào cột Tập tin (hồ sơ `docs/28_BAN_GIAO_THI_CONG_8_BUOC.md`, `docs/29_BAO_CAO_GOP_FILE_LIST_VA_DIALOG_CONG_CU.md`); backlog chuẩn ở `docs/BACKLOG.md`; style guide `docs/23_UI_STYLE_GUIDE.md`.
+
+---
+
+## ★ VIỆC CẦN LÀM TIẾP THEO (sống — gộp trùng lặp, cập nhật mỗi release)
+
+> Chi tiết & điều kiện: `docs/BACKLOG.md` (nơi duy nhất ghi việc chưa làm). Litmus test trước mọi mục mới (manifesto §5).
+
+- [ ] **Test tay trên trình duyệt thật — checklist B1→B9** (`docs/28_*` §B): auto-save + gửi 1 file, nút Dịch lại, phím tắt Cmd/Ctrl+Enter/S/F/Esc + badge filter-model, selection dùng chung Biên dịch ↔ Công cụ, tìm/lọc hồi quy, nav 1-project (vùng từng crash boot — soi kỹ), dịch nhiều chunk + merge + cancel, cấu hình/provider/upload, tab Nhật ký, tab Tài liệu.
+- [ ] **Dọn `#v-tools` — Bước 5 của `docs/29_*` (4 nút đã xong nên mới làm được)**: xóa `<section id="v-tools">`, sidebar `data-v="tools"`, `_toolList` / `loadToolFiles` / `loadToolPanel` trong `web/js/tools.js` + `web/js/init.js`; viết lại `test_tools_wiring_and_safety` và `test_shift_select_shared_helper` theo UI mới.
+- [ ] **Workbench biên tập & xử lý AI** (`docs/27_*`, đề xuất 19/09/2026 — **chưa triển khai**): trang mới chạy song song, 1 tài liệu/lần, nguồn ↔ "Kết quả AI" cạnh nhau, batch là hành động riêng.
+- [ ] Rà soát toàn bảng 52 dòng endpoint trong `docs/04_PHASE_2_LEAN_WEBUI_AND_BEYOND.md` với `main.py` hiện tại (3 dòng `side=` của `DELETE .../files` / `POST .../rename` / `GET .../file` đã cập nhật ở 3.5.0; phần còn lại chưa đối chiếu 1:1).
+- [ ] Test tay còn nợ từ các phiên trước (nguồn: §14, §13, §12, §4 dưới đây + `docs/BACKLOG.md` P3): responsive nhiều độ phân giải (breakpoint 820px); vòng export→import và archive→restore trên file thật + project 50–100MB; mở `.epub` trong Sigil/Calibre; tab Nhật ký sau F5 + Copy + Xóa.
+- [ ] P3 — chỉ làm khi cần (`docs/BACKLOG.md`): token/chi phí ước tính trong dialog Gửi AI; dry-run + undo `.bak` cho find-replace; glossary UI; handoff tóm tắt nối tiếp; trích xuất thực thể/nhân vật.
+
+---
+
+## 15. HOÀN THÀNH v3.5.0 (25/09/2026) — TÁI CẤU TRÚC LÕI 8 BƯỚC & GỘP CÔNG CỤ FILE VÀO CỘT TẬP TIN (hồ sơ `docs/28_*`, `docs/29_*`)
+
+- [x] **Bước 1** — UI auto-save: 1 file gửi ngay không dialog, message đúng `"✅ Xong! Đã lưu vào results/<file>"`, gỡ `POST /api/save` thừa (trước ghi đè `chunk_count` thật thành 0), gộp 2 nút Dịch lại/Xóa trắng còn 1.
+- [x] **Bước 1+** — Phím tắt Cmd/Ctrl+Enter (Gửi) / +S (Lưu) / +F (Tìm) / Esc (đóng dialog) + badge `"đang dùng X (ẩn bởi lọc)"` chống reset model lặng lẽ.
+- [x] **Bước 2** — `PRAGMA busy_timeout=5000` cho cả 2 SQLite (`app_db`, `log_db`); WAL hoãn theo quyết định.
+- [x] **Bước 3** — Test contract viết trước: `tests/test_ai_contract.py` (2 client × 7 case) + mở rộng `test_server.py` (thứ tự SSE, thả lock, no-partial, `chunk_count` thật).
+- [x] **Bước 4** — `atomic_write_json()` (`core/fileops.py`, validator object, giữ mode file, backup `.bak` best-effort) cho `providers.json`/`config.json`/`plugins.json`; xóa 5 accessor `keys.json` chết, **giữ `_migrate_legacy`**.
+- [x] **Bước 5** — `BaseAIClient` (`core/ai_base.py`) + `AIResponseError(code)` (`EMPTY/SAFETY_BLOCK/BAD_SCHEMA`) thay check chuỗi; 2 client còn 55 + 46 dòng hook.
+- [x] **Bước 6a** — Selection dùng chung: store trung tâm key = project+side (`web/js/app.js`), factory `createFileList()` (`web/js/batch.js`); hết 2 Set song song Biên dịch/Công cụ.
+- [x] **Bước 6b** — Nav 1-project: bỏ dropdown `wProj` (đổi thành nhãn + nút "Đổi dự án"), sidebar mở đúng project đang làm, guard project mất + confirm khi pane còn nháp.
+- [x] **Bước 7** — Tách `core/translate_service.py` (đi phối split/prompt/run/persist, persist là callback), `main.py` 1.605 → 1.434 dòng; gộp 2 closure `emit()` trùng thành `Handler._emit_sse`.
+- [x] **Bước 8a** — Strict UTF-8 (**đổi hành vi có chủ đích**): `read_source` từ chối file lỗi encoding (contract 404 giữ nguyên, message ổn định + hướng dẫn cứu dữ liệu), `run.py` exit 1.
+- [x] **Bước 8b** — Upload dùng chung `self._parse_multipart` (boundary từ header), bỏ `rsplit` đoán mò.
+- [x] **Bước 8c** — Tách `core/provider_catalog.py` (6 hàm đọc model catalog, `provider_manager` −200 dòng).
+- [x] **Bước 8d** — Cờ merge-guessed: `split_output` trả `(dict, guessed)`, file mất marker được gắn `"— gán theo vị trí, kiểm tra lại"` + cảnh báo mở Diff.
+- [x] **Gộp file-list** (`docs/29_*` Bước 0→4): `#wFilesWrap` là SSOT; 4 nút Ghép/Chia/Đổi dạng/EPUB + 4 `<dialog>` ngay cột Tập tin, helper chung `web/js/filetools.js`; backend plugin giữ nguyên.
+- [x] Tính năng UI người dùng: shift-click chọn dãy 2 list, pane nguồn thành editor `contenteditable`, nút Copy/Tải về ở cả 2 pane, xóa/đổi tên theo `side=sources|results`, nhớ dự án qua F5/restart + hỏi khi còn nháp.
+- [x] Sửa lỗi: `esc()` dùng chung bị xóa nhầm làm trắng trang Dự án (khóa bằng `test_boot.mjs`); boot retry ~8s chờ server; `goWS` gọi `setProject` trước.
+- [x] **Dọn tài liệu (không xóa file nào)**: `docs/wip/` giải thể → `docs/archive/{plans-done,reference,reports,superseded,wip}`; `docs/BACKLOG.md` thành backlog duy nhất; thêm `docs/25`–`docs/29`.
+- [x] Nâng `.gitignore`: `config/*.bak` (chặn `config.json.bak`/`plugins.json.bak` lọt vào git) + cache công cụ/IDE/build artifact.
+- [x] Bộ test: bàn giao 260 → nay **263 passed**, node `.mjs` 4/4, `node --check` toàn bộ JS sạch.
 
 ---
 
@@ -11,32 +48,32 @@
 - [x] Redesign toàn diện giao diện WebUI (Cấu hình AI, Biên dịch, Dự án, Công cụ, Prompt, Nhật ký, Tài liệu) theo chuẩn Style Guide: tối giản, sắc nét, zero-animation, 100% vanilla CSS
 - [x] Tái cấu trúc layout trang Công cụ plugin (#v-tools): hàng trên cùng full-width chia đôi (trái: Phạm vi, phải: Kết quả), khối Tập tin cuộn độc lập ngang bằng chiều cao tác vụ, tách Chia/Ghép thành 2 thẻ tạo lưới 2x2 cân xứng
 - [x] Cân xứng footer sidebar: di chuyển thông tin server/phiên bản (`#srvInfo`) xuống dưới nút Khởi động lại server và căn giữa
-- [ ] **Việc cần làm tiếp (test tay)**: Kiểm tra trực quan hiển thị trên nhiều độ phân giải màn hình khác nhau (responsive breakpoint 820px)
+- [ ] **Việc cần làm tiếp (test tay — đã gộp vào mục ★ đầu file)**: Kiểm tra trực quan hiển thị trên nhiều độ phân giải màn hình khác nhau (responsive breakpoint 820px)
 
 ---
 
-## 13. HOÀN THÀNH v3.4.0 — NHẬT KÝ VẬN HÀNH + ĐÁNH BÓNG UI (hồ sơ `docs/wip/PLAN_LOG_MINIMAL.md`)
+## 13. HOÀN THÀNH v3.4.0 — NHẬT KÝ VẬN HÀNH + ĐÁNH BÓNG UI (hồ sơ `docs/archive/wip/del_PLAN_LOG_MINIMAL.md`)
 
 - [x] `workspace/logs.db` riêng (`core/log_db.py`, 1 bảng `events`, cap 1000, xóa+VACUUM) + log tool khi kết thúc action
 - [x] View Nhật Ký riêng trên Sidebar (gộp tool+AI, hiện tất cả, sort chung, scroll, lọc client, Copy, xóa log Tool)
 - [x] Dọn `runs` mồ côi khi xóa/archive/file-lẻ/sync khởi động (không cap `runs`, không VACUUM `app.db`)
 - [x] Prompt mở ngay + dirty-check, dropdown hiện title, icon SVG, khối biến prompt (229 tests PASS)
-- [ ] **Việc cần làm tiếp (test tay)**: tab Nhật Ký sau F5 + Copy + Xóa trên trình duyệt thật; vòng export→import và archive→restore trên file thật (`docs/22_*` DoD còn dở từ v3.3.0)
+- [ ] **Việc cần làm tiếp (test tay — đã gộp vào mục ★ đầu file)**: tab Nhật Ký sau F5 + Copy + Xóa trên trình duyệt thật; vòng export→import và archive→restore trên file thật (`docs/archive/plans-done/22_*` DoD còn dở từ v3.3.0)
 
 ---
 
-## 12. HOÀN THÀNH v3.3.0 — PORTABLE PROJECT PACKAGE (hồ sơ `docs/22_*`)
+## 12. HOÀN THÀNH v3.3.0 — PORTABLE PROJECT PACKAGE (hồ sơ `docs/archive/plans-done/22_*`)
 
 - [x] `project.json` manifest cốt lõi (ghi trước DB, đọc ưu tiên trước DB, validate khoan dung)
 - [x] `require_project_dir()` cho luồng đọc (hết project ma); `POST .../reindex` quét lại files rows
 - [x] Export/import portable (cancel/rename/replace), archive auto-unique, kho xem/tải/khôi phục/xóa (restore = import)
 - [x] Boot migration manifest thiếu + dọn DB rows mồ côi; bảng Lịch sử chạy gỡ khỏi trang Dự Án
 - [x] Sửa Corrupted Content khi tải file tên tiếng Việt (RFC 6266); dialog Kho 75% màn hình
-- [ ] **Việc cần làm tiếp (test tay)**: vòng export→import và archive→restore trên file thật + project 50–100MB (`docs/22_*` DoD)
+- [ ] **Việc cần làm tiếp (test tay — đã gộp vào mục ★ đầu file)**: vòng export→import và archive→restore trên file thật + project 50–100MB (`docs/archive/plans-done/22_*` DoD)
 
 ---
 
-## 11. HOÀN THÀNH 3a+ — WORKSPACE REWORK (chi tiết: `docs/15_*`, CHANGELOG `[3a+]`)
+## 11. HOÀN THÀNH 3a+ — WORKSPACE REWORK (chi tiết: `docs/archive/plans-done/15_*`, CHANGELOG `[3a+]`)
 
 - [x] `core/fileops.py`: `guard_name`/`unique_name` (`_conflict`)/`read_text_strict`/`write_bytes_no_overwrite` + ranh giới 5 vùng `main.py`
 - [x] Upload theo tab (không gate ext, raw bytes) + rename đơn/batch (preview, `{N}` bắt buộc, lỗi cô lập, không auto-sync/ghi đè)
@@ -51,7 +88,7 @@
 
 ---
 
-## 10. HOÀN THÀNH 3a — HOÀN THIỆN UI (chi tiết: `docs/11_*`)
+## 10. HOÀN THÀNH 3a — HOÀN THIỆN UI (chi tiết: `docs/archive/plans-done/11_*`)
 
 - [x] Tách frontend: `web/css/app.css` + `web/js/` theo trang, MIME map + test, `readSSE`/`toast` dùng chung
 - [x] Cards/tokens đồng bộ 4 trang (grid, chips, table-minimal, tracked-labels)
@@ -124,9 +161,9 @@ File `workspace/app.db` **đã được tạo từ Phase 1** (v2.3) với 3 bả
 
 ---
 
-## 3. CÁC TÍNH NĂNG XỬ LÝ TẬP TIN NÂNG CAO (PHASE 4 + BACKLOG — xem docs/16_NEXT_PHASES.md + docs/18_*)
+## 3. CÁC TÍNH NĂNG XỬ LÝ TẬP TIN NÂNG CAO (PHASE 4 + BACKLOG — xem docs/archive/superseded/16_NEXT_PHASES.md + docs/archive/plans-done/18_*)
 
-> **Cập nhật:** Batch Search & Replace phạm vi file đã XONG ở 2.6/3a+ (`POST /api/find-replace` + `skipped`/`errors` + dialog). Preview + Doc Viewer → Phase 4 (`docs/18_*`). Dry-run counts + undo `.bak` → backlog khi cần.
+> **Cập nhật:** Batch Search & Replace phạm vi file đã XONG ở 2.6/3a+ (`POST /api/find-replace` + `skipped`/`errors` + dialog). Preview + Doc Viewer → Phase 4 (`docs/archive/plans-done/18_*`). Dry-run counts + undo `.bak` → backlog khi cần.
 
 1. **Bộ công cụ Tìm kiếm & Thay thế Hàng loạt (Batch Search & Replace)** — ✅ DONE:
    * Cho phép người dùng tìm một từ bị dịch sai (ví dụ: tên riêng dịch gượng gạo) và thay thế đồng loạt trên toàn bộ các file bản dịch trong thư mục `results/`.
@@ -139,7 +176,7 @@ File `workspace/app.db` **đã được tạo từ Phase 1** (v2.3) với 3 bả
 
 ---
 
-## 4. CÔNG CỤ EPUB & CHUYỂN ĐỔI ĐỊNH DẠNG 2 CHIỀU (PHASE 5 — ✅ HOÀN THÀNH v3.2.0, hồ sơ `docs/20_*`)
+## 4. CÔNG CỤ EPUB & CHUYỂN ĐỔI ĐỊNH DẠNG 2 CHIỀU (PHASE 5 — ✅ HOÀN THÀNH v3.2.0, hồ sơ `docs/archive/plans-done/20_*`)
 
 1. **Đóng gói sách EPUB tối giản** (plugin `epub`, artifact trung gian để biên tập tiếp trong Sigil):
    * Chỉ nhận đầu vào là các file text (`.txt`, `.md`, `.html`), tự động ghép thành sách `.epub` tiêu chuẩn có mục lục TOC; title/author từ project info.
@@ -149,7 +186,7 @@ File `workspace/app.db` **đã được tạo từ Phase 1** (v2.3) với 3 bả
    * Áp dụng cho cả thư mục `sources/` và thư mục `results/`; tùy chọn xóa file gốc.
 3. **Chia/Ghép file** (plugin `splitmerge`): chia theo `max_chars` (ngắt tự nhiên, luôn ≤ max) + ghép cơ học (thứ tự chọn/A–Z, nối `\n\n`).
 4. **Trang Công cụ riêng** ở sidebar: file list + selection độc lập, form theo `fields` khai báo, `toolLog` per-file.
-5. **Việc cần làm tiếp (test tay, `docs/20_*` §13 T1–T16)**: mở `.epub` trong Sigil/Calibre, convert/split/merge trên file thật.
+5. **Việc cần làm tiếp (test tay, `docs/archive/plans-done/20_*` §13 T1–T16 — đã gộp vào mục ★ đầu file)**: mở `.epub` trong Sigil/Calibre, convert/split/merge trên file thật.
 
 ---
 
@@ -192,7 +229,7 @@ File `workspace/app.db` **đã được tạo từ Phase 1** (v2.3) với 3 bả
 * OpenAI-compatible: đã đưa vào Phase 1, chọn explicit `--provider/--model`, không fallback.
 * Plugin: plugin thật tối giản (registry tĩnh + bật/tắt global, không marketplace/sandbox); prompt mới = thêm file, provider mới = thêm file theo interface.
 * Single-user: FULL key hiển thị, sửa/xóa trực tiếp trong UI; model select nhìn thấy được + custom; thinking chỉ Gemini; lọc model client-side ở cả Settings và Workspace.
-* `main.py` là điểm vào chính; `run.py` CLI giữ nguyên là entry point được hỗ trợ (quyết định cuối §10.2 `docs/17_*` — đã bác đề xuất loại bỏ).
+* `main.py` là điểm vào chính; `run.py` CLI giữ nguyên là entry point được hỗ trợ (quyết định cuối §10.2 `docs/archive/plans-done/17_*` — đã bác đề xuất loại bỏ).
 * `config/providers.json` là SSOT provider; `config/config.json` chỉ chứa prefs app (`max_chunk_chars`, `api_delay_seconds`, `timeout_seconds`, `default_prompt`).
 * `api_delay_seconds` mặc định 2.0s giữa các chunk chống 429; `timeout_seconds` mặc định 90s.
 * Phase chỉ là thứ tự thực hiện, KHÔNG phải phiên bản — chỉ đổi version khi user yêu cầu hoặc thay đổi lớn được duyệt.
@@ -202,4 +239,4 @@ File `workspace/app.db` **đã được tạo từ Phase 1** (v2.3) với 3 bả
 
 ## 8. ĐỀ XUẤT KỸ THUẬT TẠM GÁC (tham khảo sau, không làm ở 3b)
 
-* **`TranslationError` có cấu trúc** (`category: retry_same_key | rotate_key | stop` + provider/model/status/chunk/message): taxonomy đã tập trung ở `classify()`, SSE đã mang attempt/key — chưa có nhu cầu tiêu thụ nên không tạo class. Quay lại khi UI cần dữ liệu lỗi có cấu trúc. (Nguồn: review ngoài 05/09, phản biện tại `docs/17_*` §2.3.)
+* **`TranslationError` có cấu trúc** (`category: retry_same_key | rotate_key | stop` + provider/model/status/chunk/message): taxonomy đã tập trung ở `classify()`, SSE đã mang attempt/key — chưa có nhu cầu tiêu thụ nên không tạo class. Quay lại khi UI cần dữ liệu lỗi có cấu trúc. (Nguồn: review ngoài 05/09, phản biện tại `docs/archive/plans-done/17_*` §2.3.)

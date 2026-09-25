@@ -100,7 +100,12 @@ async def main(argv=None) -> int:
         print(f"❌ LỖI: File không tồn tại: {input_path}")
         return 1
 
-    raw_content = input_path.read_text(encoding="utf-8", errors="replace")
+    try:
+        raw_content = input_path.read_text(encoding="utf-8")  # strict: từ chối file lỗi encoding (26 v2 B8a)
+    except UnicodeDecodeError:
+        print(f"❌ LỖI: File không phải UTF-8 hợp lệ: {input_path.name}. "
+              "Mở bằng editor và lưu lại UTF-8 rồi chạy lại.")
+        return 1
     if not raw_content.strip():
         print("⚠️ CẢNH BÁO: File nguồn rỗng! Không có nội dung cần dịch.")
         return 0

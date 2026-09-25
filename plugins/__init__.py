@@ -110,7 +110,6 @@ def set_enabled(pid: str, on: bool) -> dict:
         d = {}
     d[pid] = bool(on)
     _CONFIG.parent.mkdir(parents=True, exist_ok=True)
-    tmp = _CONFIG.with_name(_CONFIG.name + ".tmp")  # atomic: crash không hỏng config
-    tmp.write_text(json.dumps(d, ensure_ascii=False, indent=2), encoding="utf-8")
-    os.replace(tmp, _CONFIG)
+    from core.fileops import atomic_write_json  # import muộn, tránh circular
+    atomic_write_json(_CONFIG, d)  # atomic + .bak (chuẩn fileops, thay tmp tay cũ)
     return {"id": pid, "enabled": bool(on)}

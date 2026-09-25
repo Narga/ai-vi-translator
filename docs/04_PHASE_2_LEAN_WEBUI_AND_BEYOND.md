@@ -101,8 +101,8 @@ Thanh Sidebar (Thu gọn được 260px -> 64px):
 | 18 | `DELETE /api/settings/providers/{id}` | — | `{"ok": true}` | Chặn xóa active / provider cuối |
 | 19 | `GET /api/projects/{slug}/files` | — | `{"sources": [...], "results": [...]}` | v2.6: key `results` (đổi từ `translated/`) |
 | 20 | `GET /api/projects/{slug}/file?filename=&side=` | side `sources`\|`results` | `{"content": "..."}` | Xem nội dung 1 file |
-| 21 | `DELETE /api/projects/{slug}/files?filename=` | — | `{"ok": true}` | Xóa cả 2 bên cùng tên; 409 khi đang dịch file đó |
-| 22 | `POST /api/projects/{slug}/rename` | `{"old","new"}` | `{"filename","renames":[...]}` | Đổi cả 2 bên cùng tên; va chạm → `_conflict` từng bên, trả mapping |
+| 21 | `DELETE /api/projects/{slug}/files?filename=&side=` | side `sources`\|`results` (vắng = cả 2 bên) | `{"ok": true}` | Mặc định xóa cả 2 bên cùng tên; `side` chỉ xóa 1 bên (giữ row index); 409 khi đang dịch file đó |
+| 22 | `POST /api/projects/{slug}/rename` | `{"old","new",side?}` | `{"filename","renames":[...]}` | Vắng side = đổi cả 2 bên cùng tên; `side` chỉ đổi 1 bên; va chạm → `_conflict` từng bên, trả mapping |
 | 23 | `DELETE /api/projects/{slug}` | — | `{"ok": true}` | 409 khi có phiên dịch trong project |
 | 24 | `POST /api/projects/{slug}/archive` | — | `{"path": "archive/{slug}.zip"}` | 3a: nén + xóa gốc + dọn db; 409 khi đang dịch |
 | 25 | `POST /api/projects/{slug}/prompt-backup` | `{"name"}` | `{"path": "assets/prompts/x.txt"}` | 3a: 1 endpoint chung mọi dự án |

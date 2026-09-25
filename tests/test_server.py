@@ -61,7 +61,7 @@ def call(base, method, path, body=None, raw=None):
 def test_health(app):
     s, b = call(app, "GET", "/api/health")
     d = json.loads(b)
-    assert s == 200 and d["ok"] is True and d["version"] == "3.4.1"  # lệch version = server cũ
+    assert s == 200 and d["ok"] is True and d["version"] == "3.5.0"  # lệch version = server cũ
     assert "started_at" in d  # đổi sau restart -> phát hiện tiến trình cũ
 
 
@@ -146,6 +146,65 @@ def test_file_delete_rename_and_project_delete(app):
     assert "Kiem_Hiep" not in b.decode()
     s, _ = call(app, "DELETE", "/api/projects/KhongCo")
     assert s == 404
+
+
+def test_file_delete_side(app):
+    _seed(app)
+    s, _ = call(app, "POST", "/api/save",
+                {"project": "Kiem_Hiep", "file": "ch01.md", "content": "bản dịch"})
+    assert s == 200
+    # xóa 1 bên sources -> results còn nguyên
+    s, _ = call(app, "DELETE", "/api/projects/Kiem_Hiep/files?filename=ch01.md&side=sources")
+    assert s == 200
+    s, b = call(app, "GET", "/api/projects/Kiem_Hiep/files")
+    d = json.loads(b)
+    assert "ch01.md" not in d["sources"] and "ch01.md" in d["results"]
+    # side lạ -> 400
+    s, _ = call(app, "DELETE", "/api/projects/Kiem_Hiep/files?filename=ch01.md&side=evil")
+    assert s == 400
+    # không side = cả cặp (tương thích cũ)
+    s, _ = call(app, "DELETE", "/api/projects/Kiem_Hiep/files?filename=ch01.md")
+    assert s == 200
+    s, b = call(app, "GET", "/api/projects/Kiem_Hiep/files")
+    d = json.loads(b)
+    assert "ch01.md" not in d["sources"] and "ch01.md" not in d["results"]
+    # bên chỉ định không còn file -> 404
+    s, _ = call(app, "DELETE", "/api/projects/Kiem_Hiep/files?filename=ch01.md&side=sources")
+    assert s == 404
+
+
+def test_rename_side(app):
+    _seed(app)
+    s, _ = call(app, "POST", "/api/save",
+                {"project": "Kiem_Hiep", "file": "ch01.md", "content": "bản dịch"})
+    assert s == 200
+    # đổi 1 bên sources -> results giữ tên cũ
+    s, b = call(app, "POST", "/api/projects/Kiem_Hiep/rename",
+                {"old": "ch01.md", "new": "ch01s.md", "side": "sources"})
+    assert s == 200
+    assert json.loads(b)["renames"] == [{"side": "sources", "old": "ch01.md", "new": "ch01s.md"}]
+    s, b = call(app, "GET", "/api/projects/Kiem_Hiep/files")
+    d = json.loads(b)
+    assert "ch01s.md" in d["sources"] and "ch01.md" in d["results"]
+    # side lạ -> 400
+    s, _ = call(app, "POST", "/api/projects/Kiem_Hiep/rename",
+                {"old": "ch01s.md", "new": "x.md", "side": "evil"})
+    assert s == 400
+    # không side = cả cặp (tương thích cũ)
+    req = urllib.request.Request(app + "/api/projects/Kiem_Hiep/upload?filename=ch02.md&side=sources",
+                                 data="N2.".encode(), method="POST")
+    urllib.request.urlopen(req).read()
+    s, _ = call(app, "POST", "/api/save",
+                {"project": "Kiem_Hiep", "file": "ch02.md", "content": "d2"})
+    assert s == 200
+    s, b = call(app, "POST", "/api/projects/Kiem_Hiep/rename",
+                {"old": "ch02.md", "new": "ch02b.md"})
+    assert s == 200
+    assert sorted(x["side"] for x in json.loads(b)["renames"]) == ["results", "sources"]
+    s, b = call(app, "GET", "/api/projects/Kiem_Hiep/files")
+    d = json.loads(b)
+    assert "ch02b.md" in d["sources"] and "ch02b.md" in d["results"]
+    assert "ch02.md" not in d["sources"] + d["results"]
 
 
 def test_view_file_sides(app):
@@ -644,7 +703,7 @@ def test_batch_sequential_stops_at_failed_file(app, monkeypatch):
         urllib.request.urlopen(req).read()
     body = {"project": "Kiem_Hiep", "provider_id": "gemini-default",
             "prompt": "default_translation.txt"}
-    # file1: dịch + lưu (vai trò wsBulkTranslate gọi /save sau done)
+    # file1: dịch (server đã persist) + lưu đè nội dung kiểm tra (vai trò Lưu tay sau done)
     s, b = call(app, "POST", "/api/translate", dict(body, file="a.md"))
     assert s == 200 and "event: done" in b.decode()
     s, _ = call(app, "POST", "/api/save",
@@ -698,3 +757,66 @@ def test_save_side_sources_and_results(app):
     s, _ = call(app, "POST", "/api/save",
                 {"project": "Kiem_Hiep", "file": "../evil.md", "side": "sources", "content": "x"})
     assert s == 400
+
+
+def _sse_events(body):
+    import re
+    return re.findall(r"event: (\w+)", body.decode())
+
+
+def test_sse_event_order_progress_chunk_done(app):
+    _seed(app)
+    s, b = call(app, "POST", "/api/translate",
+                {"project": "Kiem_Hiep", "file": "ch01.md",
+                 "provider_id": "gemini-default", "prompt": "default_translation.txt"})
+    assert s == 200
+    evs = _sse_events(b)
+    assert evs[0] == "progress" and evs[-2] == "chunk" and evs[-1] == "done"
+    assert "error" not in evs  # progress* -> chunk* -> done, không lẫn error
+
+
+def test_error_releases_lock_and_no_partial(app, monkeypatch):
+    import main as server
+    _seed(app)
+
+    class BoomClient:
+        def __init__(self, *a, **k):
+            pass
+
+        async def translate_chunk(self, prompt, on_attempt=None, abort=None):
+            raise RuntimeError("AI sập giữa chừng")
+
+    monkeypatch.setattr(server, "build_client", BoomClient)
+    body = {"project": "Kiem_Hiep", "file": "ch01.md",
+            "provider_id": "gemini-default", "prompt": "default_translation.txt"}
+    s, b = call(app, "POST", "/api/translate", body)
+    assert s == 200 and "event: error" in b.decode()
+    s, _ = call(app, "GET", "/api/projects/Kiem_Hiep/file?filename=ch01.md&side=results")
+    assert s == 404  # lỗi -> không file dở dang
+    monkeypatch.setattr(server, "build_client", FakeClient)
+    s, b = call(app, "POST", "/api/translate", body)
+    assert s == 200 and "event: done" in b.decode()  # lock đã thả, không 409
+
+
+def test_single_persist_chunk_count_real(app):
+    import main as server
+    _seed(app)  # ch01.md 16 ký tự -> đúng 1 chunk
+    s, b = call(app, "POST", "/api/translate",
+                {"project": "Kiem_Hiep", "file": "ch01.md",
+                 "provider_id": "gemini-default", "prompt": "default_translation.txt"})
+    assert s == 200 and "event: done" in b.decode()
+    con = server.get_db()
+    row = con.execute("SELECT status, chunk_count FROM files WHERE project_slug=? AND filename=?",
+                      ("Kiem_Hiep", "ch01.md")).fetchone()
+    con.close()
+    assert row[0] == "done" and row[1] == 1  # chunk_count thật, không 0 (hồi quy /api/save thừa)
+
+
+def test_translate_rejects_bad_utf8(app):
+    req = urllib.request.Request(app + "/api/projects/Kiem_Hiep/upload?filename=xau.md",
+                                 data=b"\xff\xfe\x80nhi phan", method="POST")
+    urllib.request.urlopen(req).read()
+    s, b = call(app, "POST", "/api/translate",
+                {"project": "Kiem_Hiep", "file": "xau.md",
+                 "provider_id": "gemini-default", "prompt": "default_translation.txt"})
+    assert s == 404 and "UTF-8" in b.decode()  # strict: từ chối sớm (contract đọc-lỗi -> 404 giữ nguyên), message cứu dữ liệu ổn định

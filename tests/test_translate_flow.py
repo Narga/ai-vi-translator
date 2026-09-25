@@ -10,6 +10,7 @@ from unittest.mock import AsyncMock, patch
 from core.ai_client import GeminiClient
 from core.key_rotator import KeyRotator
 from core.openai_client import OpenAICompatClient
+from core import translate_service as svc
 
 
 def _gemini_ok(text="Bản dịch Việt có dấu: tiếng Việt"):
@@ -111,18 +112,15 @@ def test_response_rong_dung_ngay():
 
 
 def test_attribute_maps_chunks_to_files():
-    import main
-
     joined = "AAABBB"
     segs = [("a", 0, 3), ("b", 3, 6)]
-    assert main._attribute(["AAA", "BBB"], joined, segs) == [["a"], ["b"]]
-    assert main._attribute(["AAABBB"], joined, segs) == [["a", "b"]]
-    assert main._attribute(["ZZZ"], joined, segs) == [[]]
+    assert svc.attribute(["AAA", "BBB"], joined, segs) == [["a"], ["b"]]
+    assert svc.attribute(["AAABBB"], joined, segs) == [["a", "b"]]
+    assert svc.attribute(["ZZZ"], joined, segs) == [[]]
 
 
 def test_run_chunks_cancelled_between_chunks():
     import threading
-    import main
     from core.errors import TranslateCancelled
 
     calls = []
@@ -138,7 +136,7 @@ def test_run_chunks_cancelled_between_chunks():
 
     async def go():
         with pytest.raises(TranslateCancelled):
-            await main._run_chunks(FakeClient(), ["p1", "p2", "p3"], [[None]] * 3,
+            await svc.run_chunks(FakeClient(), ["p1", "p2", "p3"], [[None]] * 3,
                                    0, 1, lambda e, p: None, cancel=ev)
 
     run(go())
@@ -146,29 +144,29 @@ def test_run_chunks_cancelled_between_chunks():
 
 
 def test_split_marked_by_file():
-    import main
+    from core import translate_service as svc
 
     text = "===== FILE: a.md =====\nNội dung A.\n\n===== FILE: b.md =====\nNội dung B."
-    out, regs = main._split_marked(text, ["a.md", "b.md"])
+    out, regs = svc.split_marked(text, ["a.md", "b.md"])
     assert out == {"a.md": "Nội dung A.", "b.md": "Nội dung B."}
     assert len(regs) == 2
-    assert main._split_marked("không marker gì", ["a.md"])[0] == {}
+    assert svc.split_marked("không marker gì", ["a.md"])[0] == {}
     # marker tên lạ bị bỏ qua, không crash
-    out, _ = main._split_marked("===== FILE: stranger.md =====\nX.", ["a.md"])
+    out, _ = svc.split_marked("===== FILE: stranger.md =====\nX.", ["a.md"])
     assert out == {}
 
 
 def test_split_output_fallback_no_markers():
-    import main
-
     outs = ["DỊCH A", "DỊCH B"]
     segs = [["a.md"], ["b.md"]]
-    assert main._split_output(outs, segs, ["a.md", "b.md"]) == {"a.md": "DỊCH A", "b.md": "DỊCH B"}
+    out, guessed = svc.split_output(outs, segs, ["a.md", "b.md"])
+    assert out == {"a.md": "DỊCH A", "b.md": "DỊCH B"} and guessed == {"a.md", "b.md"}
     # marker thiếu 1 file -> file đó chỉ nhận chunk ngoài region file khác
     outs = ["===== FILE: a.md =====\nA1", "B1 không marker"]
     segs = [["a.md"], ["b.md"]]
-    out = main._split_output(outs, segs, ["a.md", "b.md"])
+    out, guessed = svc.split_output(outs, segs, ["a.md", "b.md"])
     assert out["a.md"] == "A1\n\nB1 không marker" and out["b.md"] == ""
+    assert guessed == {"b.md"}  # cờ gán theo vị trí
 
 
 def test_abort_mid_request():

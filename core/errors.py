@@ -17,6 +17,18 @@ class TranslateCancelled(Exception):
     """Người dùng hủy phiên giữa chừng — không phải lỗi provider, không retry."""
 
 
+class AIResponseError(ValueError):
+    """Response lỗi nội dung: code ổn định cho logic, message cho người đọc.
+    Kế thừa ValueError nên handler cũ (except ValueError) không đổi."""
+    EMPTY = "empty"
+    SAFETY_BLOCK = "safety_block"
+    BAD_SCHEMA = "bad_schema"
+
+    def __init__(self, code: str, message: str):
+        super().__init__(message)
+        self.code = code
+
+
 def classify(status_code: int | None = None, exc: BaseException | None = None) -> str:
     """Trả về 'rotate' | 'retry_same' | 'fatal'."""
     if status_code is not None:

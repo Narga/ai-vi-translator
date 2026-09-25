@@ -50,3 +50,32 @@ def test_list_names_sorted(tmp_path):
     assert list_names(tmp_path) == ["a.txt", "b.md", "c.exe"]
     assert list_names(tmp_path, {".md"}) == ["b.md"]
     assert list_names(tmp_path / "khongco") == []
+
+
+def test_atomic_write_json_backup_and_mode(tmp_path):
+    import json
+    import os
+    from core.fileops import atomic_write_json
+    p = tmp_path / "c.json"
+    p.write_text(json.dumps({"a": 1}), encoding="utf-8")
+    os.chmod(p, 0o600)
+    atomic_write_json(p, {"a": 2, "b": []})
+    assert json.loads(p.read_text(encoding="utf-8")) == {"a": 2, "b": []}
+    assert json.loads((tmp_path / "c.json.bak").read_text(encoding="utf-8")) == {"a": 1}
+    assert (p.stat().st_mode & 0o777) == 0o600  # giữ mode cũ
+
+
+def test_atomic_write_json_validator_fail_keeps_original(tmp_path):
+    import json
+    from core.fileops import atomic_write_json
+    p = tmp_path / "c.json"
+    p.write_text(json.dumps({"a": 1}), encoding="utf-8")
+
+    def need_providers(obj):
+        if not isinstance(obj.get("providers"), list):
+            raise ValueError("providers phải là array")
+
+    with pytest.raises(ValueError):
+        atomic_write_json(p, {"nope": True}, validator=need_providers)
+    assert json.loads(p.read_text(encoding="utf-8")) == {"a": 1}  # gốc nguyên vẹn
+    assert not (tmp_path / "c.json.bak").exists()  # validator chạy trước backup

@@ -32,13 +32,35 @@ return `<div class="pcard"><h3 class="${pct>=100&&n>0?'done':''}">`
 +`<div class="row spread"><span>Tiến độ</span><span>${pct}%</span></div>`
 +`<div class="pbar"><i style="width:${pct}%"></i></div></div>`;}).join('')
 ||'<p>Chưa có dự án — tạo ở trên.</p>';
-const _curW=$('wProj').value,_curP=$('prProj').value;
+const _curP=$('prProj').value;
 const _opts=d.projects.map(p=>`<option value="${esc(p.slug)}">${esc(p.title||p.slug)}</option>`).join('');
-$('wProj').innerHTML=_opts;$('prProj').innerHTML=_opts;
-if([...$('wProj').options].some(o=>o.value===_curW))$('wProj').value=_curW;  // đổi tên title không mất lựa chọn đang mở
-if([...$('prProj').options].some(o=>o.value===_curP))$('prProj').value=_curP;}
+$('prProj').innerHTML=_opts;
+if([...$('prProj').options].some(o=>o.value===_curP))$('prProj').value=_curP;
+validCurProj(d.projects); // rename/xóa giữa chừng: dọn neo stale, cập nhật nhãn
+persistProj();}
+// Chủ sở hữu project hiện tại (nav 1-project: không đa nhiệm, vào qua card Dự án)
+let _curProj='';
+function validCurProj(projects){ // project mất/rename -> về rỗng + toast 1 lần, không kẹt tên ma
+if(_curProj&&!(projects||[]).some(p=>p.slug===_curProj)){_curProj='';
+try{localStorage.removeItem('ct_proj');}catch(e){}
+const lbl=$('wProjName');if(lbl)lbl.textContent='Chưa chọn dự án';
+toast('Dự án đang làm không còn — chọn lại ở tab Dự án.',true);}}
+function persistProj(){try{localStorage.setItem('ct_proj',_curProj);}catch(e){}}
+function setProject(slug){slug=slug||'';
+if(slug&&slug!==_curProj&&wsDirty()&&!confirm('Nội dung đang sửa chưa lưu vào server.\nOK = chuyển project (mất nháp).\nCancel = ở lại để bấm Lưu trước.'))return false;
+_curProj=slug;_wsSrc=null;_wsRes=null;_selStore.files.clear();_selStore.proj=null;
+persistProj();
+Object.assign(_flt,{sortBy:'name',sortOrder:'asc',keyword:''});
+const kw=$('fltKw');if(kw)kw.value='';
+$('wProjName').textContent=slug||'Chưa chọn dự án';
+if(slug){listFiles();loadToolFiles();}
+return true;}
+function goWS(eslug){const slug=decodeURIComponent(eslug);
+// setProject TRƯỚC, bấm tab SAU: guard ở sidebar chỉ cho qua khi _curProj đã có,
+// bấm tab trước làm guard nổ toast oan + bật ngược về tab Dự án.
+if(setProject(slug))document.querySelector('[data-v=workspace]').click();}
+function goProjects(){document.querySelector('[data-v=projects]').click();}
 function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
-function goWS(eslug){const slug=decodeURIComponent(eslug);document.querySelector('[data-v=workspace]').click();$('wProj').value=slug;listFiles();}
 async function delProject(eslug){const slug=decodeURIComponent(eslug);
 if(!confirm('Xóa toàn bộ dự án '+slug+'?'))return;
 try{await fetch('/api/projects/'+encodeURIComponent(slug),{method:'DELETE'}).then(J);}

@@ -90,7 +90,7 @@ def test_reindex_semantics_pair_only_results_binary(tmp_path):
     (pdir / "sources" / "moi.md").write_text("mới", encoding="utf-8")
     (pdir / "results" / "le.md").write_text("lẻ", encoding="utf-8")
     (pdir / "sources" / "anh.png").write_bytes(b"\x89PNG-binary")
-    rows = {r[0]: r[1] for r in fh.scan_project_files("sach")}
+    rows = {r[0]: r[1] for r in fh.scan_project_files("sach", 16000)}
     assert rows == {"cap.md": "done", "moi.md": "new", "le.md": "done"}
     assert "anh.png" not in rows
 
@@ -307,7 +307,7 @@ def test_package_export_import_roundtrip_across_workspaces(tmp_path):
     import shutil
     shutil.rmtree(tmp_path / "ws1")  # mất máy cũ hoàn toàn (kể cả app.db)
     fh2 = SafeFileHandler(tmp_path / "ws2")
-    slug, meta, rows = fh2.import_package(tmp_path / "sach.zip", policy="cancel")
+    slug, meta, rows = fh2.import_package(tmp_path / "sach.zip", policy="cancel", max_chars=16000)
     assert slug == "sach" and meta["title"] == "Truyện"
     p2 = fh2.base_dir / "projects" / "sach"
     assert (p2 / "results" / "c1.md").read_text(encoding="utf-8") == "dịch tay sửa"
@@ -329,12 +329,12 @@ def test_import_conflict_policies(tmp_path):
             "created_at": "", "updated_at": ""}))
         z.writestr("sources/moi.md", "mới")
     with pytest.raises(FileExistsError):
-        fh.import_package(zp, policy="cancel")
+        fh.import_package(zp, policy="cancel", max_chars=16000)
     assert (pdir / "sources" / "cu.md").is_file()  # cancel không đụng đích
-    slug, _, _ = fh.import_package(zp, policy="rename")
+    slug, _, _ = fh.import_package(zp, policy="rename", max_chars=16000)
     assert slug != "sach" and (fh.base_dir / "projects" / slug / "sources" / "moi.md").is_file()
     assert json.loads((fh.base_dir / "projects" / slug / "project.json").read_text())["slug"] == slug
-    slug2, meta2, _ = fh.import_package(zp, policy="replace")
+    slug2, meta2, _ = fh.import_package(zp, policy="replace", max_chars=16000)
     assert slug2 == "sach" and meta2["title"] == "Mới"
     assert not (fh.base_dir / "projects" / "sach" / "sources" / "cu.md").exists()
 
@@ -350,7 +350,7 @@ def test_import_rejects_traversal_and_keeps_originals(tmp_path):
         z.writestr("project.json", '{"format_version": 1, "slug": "sach"}')
         z.writestr("../../poc.txt", "x")
     with pytest.raises(ValueError, match="không an toàn"):
-        fh.import_package(evil, policy="replace")
+        fh.import_package(evil, policy="replace", max_chars=16000)
     assert (pdir / "sources" / "cu.md").read_text(encoding="utf-8") == "cũ"
     assert not (tmp_path / "poc.txt").exists()
     bad = tmp_path / "bad.zip"
@@ -359,7 +359,7 @@ def test_import_rejects_traversal_and_keeps_originals(tmp_path):
         z.writestr("sources/ok.md", "ok")
     bad.write_bytes(bad.read_bytes()[:20])  # cắt cụt → hỏng giữa chừng
     with pytest.raises(Exception):
-        fh.import_package(bad, policy="replace")
+        fh.import_package(bad, policy="replace", max_chars=16000)
     assert (pdir / "sources" / "cu.md").is_file()
 
 

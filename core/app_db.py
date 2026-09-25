@@ -16,6 +16,7 @@ def get_db(db_path: Path = DB_PATH) -> sqlite3.Connection:
     db_path = Path(db_path)
     db_path.parent.mkdir(parents=True, exist_ok=True)
     con = sqlite3.connect(db_path)
+    con.execute("PRAGMA busy_timeout=5000;")  # ThreadingHTTPServer: request song song tự chờ 5s thay vì "database is locked"; WAL hoãn (26 v2)
     con.executescript((Path(__file__).with_name("schema.sql")).read_text(encoding="utf-8"))
     cols = [r[1] for r in con.execute("PRAGMA table_info(projects)").fetchall()]
     for col in ("author", "description"):

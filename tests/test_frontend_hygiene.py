@@ -123,10 +123,11 @@ def test_workspace_toolbar_regroup():
              "openDiff()", "copyTl()", "saveRes()"]
     idx = [html.index(x) for x in order]
     assert idx == sorted(idx), "thứ tự nút header Kết quả sai"
-    # khối actions căn phải, đúng thứ tự Gửi → Hủy → Dịch lại → Xóa trắng
+    # khối actions căn phải, đúng thứ tự Gửi → Hủy → Dịch lại (clearTl đã gộp vào retryTl: startTl xóa trắng đầu hàm)
     acts = html.split('id="wActions"')[1].split("</span>")[0]
-    ai = [acts.index(x) for x in ("sendOpen()", "cancelTl()", "retryTl()", "clearTl()")]
+    ai = [acts.index(x) for x in ("sendOpen()", "cancelTl()", "retryTl()")]
     assert ai == sorted(ai), "thứ tự khối actions sai"
+    assert "clearTl" not in html and "function clearTl" not in _src("workspace.js")
     assert "#wActions{margin-left:auto" in open(REPO / "web" / "css" / "app.css").read()
     # +prompts dropdown + info luôn hiện (workspace không còn <details>)
     ws = html.split('id="v-workspace"')[1].split('id="v-prompts"')[0]
@@ -177,8 +178,54 @@ def test_tools_wiring_and_safety():
                  if m.strip() not in ("''", '""')]
     assert not non_empty, f"tools.js gán innerHTML không rỗng: {non_empty}"
     assert "window.open" not in s and "_blank" not in s  # không tab mới
-    assert "disabled" in s and "broken" in s  # render cả nhóm tắt + nhóm lỗi import
+    assert "loadPluginToggles" not in s  # đã chuyển sang settings.js (Card E Cài đặt)
+    st = _src("settings.js")
+    assert "function loadPluginToggles" in st  # Card E sống cùng trang Cài đặt
+    assert "disabled" in st and "broken" in st  # render cả nhóm tắt + nhóm lỗi import
     assert "loadPluginToggles()" in open(JS_DIR / "init.js").read()
+
+
+def test_filetools_wiring_and_safety():
+    import re as _re
+    html = INDEX_HTML.read_text(encoding="utf-8")
+    # khối 4 nút icon cạnh Gửi AI (di chuyển cả khối được, cột Tập tin giữ nguyên 260px)
+    tools = html.split('id="wTools"')[1].split('id="wActions"')[0]
+    assert 'id="wFileTools"' in tools
+    for fn in ("mergeOpen()", "splitOpen()", "convertOpen()", "epubOpen()"):
+        assert fn in tools, f"thiếu nút {fn} trong khối công cụ"
+    for i in ("mergeDlg", "splitDlg", "convertDlg", "epubDlg",
+              "mergeCount", "mergeInfo", "mergeName", "mergeDel", "mergeLog",
+              "splitCount", "splitInfo", "splitMax", "splitLog",
+              "convertCount", "convertInfo", "convertWipe", "convertLog",
+              "epubCount", "epubInfo", "epubTitleIn", "epubAuthorIn", "epubLog"):
+        assert f'id="{i}"' in html, f"thiếu #{i} trong HTML"
+    assert 'name="mergeOrder"' in html and 'name="convertTarget"' in html  # radio thay dropdown
+    assert 'id="mergeOrder"' not in html and 'id="convertTarget"' not in html
+    for dlg, title in (("mergeDlg", "mergeTitle"), ("splitDlg", "splitTitle"),
+                       ("convertDlg", "convertTitle"), ("epubDlg", "epubTitle")):
+        assert f'aria-labelledby="{title}"' in html  # a11y như các dialog cũ
+    # nút tải lại danh sách file nằm trái nút lọc, tooltip tiếng Việt
+    acts = html.split('id="wFilesWrap"')[1].split('id="wFiles"')[0]
+    assert acts.index("listFiles()") < acts.index("fltToggle")
+    assert 'title="Tải lại danh sách tập tin"' in acts
+    assert 'title="Lọc / Sắp xếp danh sách tập tin"' in acts
+    assert html.index("js/workspace.js") < html.index("js/filetools.js")  # helper sau SSOT
+    assert "epubDlg" in _src("app.js")  # Esc đóng cả 4 dialog mới
+    assert ".dlgLog" in open(REPO / "web" / "css" / "app.css").read()  # log trong dialog
+    s = _src("filetools.js")
+    for fn in ("function ftSel", "function ftPost", "function ftAfter", "function ftDropGone",
+               "function ftDlgLog", "function ftDlgResult",
+               "function mergeOpen", "function mergeGo",
+               "function splitOpen", "function splitGo",
+               "function convertOpen", "function convertGo", "function epubOpen", "function epubGo"):
+        assert fn in s, f"thiếu {fn} (mỗi tính năng 1 cặp Open/Go, chung 1 helper)"
+    assert "delete_source" in s  # ghép + chuyển đổi đều có checkbox xóa gốc
+    assert "mergeDel" in s and "convertWipe" in s
+    assert "/info" in s  # EPUB prefill tiêu đề/tác giả theo dự án
+    assert "document.createElement" in s and ".textContent" in s
+    non_empty = [m for m in _re.findall(r"\.innerHTML\s*=\s*([^;]+);", s)
+                 if m.strip() not in ("''", '""')]
+    assert not non_empty, f"filetools.js gán innerHTML không rỗng: {non_empty}"
 
 
 def test_portable_buttons_wiring():
@@ -262,3 +309,82 @@ def test_history_ids_and_safe_render():
     assert "wProj" not in s  # không lọc project tự động (vòng 4: nguyên nhân vụ "11 dòng")
     css = open(REPO / "web" / "css" / "app.css").read()
     assert "#histWrap{overflow:auto" in css  # khung scroll vừa màn hình
+
+
+def test_shift_select_shared_helper():
+    batch, ws, tool = _src("batch.js"), _src("workspace.js"), _src("tools.js")
+    for fn in ("function selRange", "function fileListTog", "function fileListSync",
+               "function fileListSelAll", "function renderFileRows",
+               "function createFileList", "function toolPruneSel"):
+        assert fn in batch  # logic file-list + factory sống trong batch.js
+    for s in (ws, tool):
+        assert "function selRange" not in s  # cấm copy khối sang 2 trang
+        assert "function renderFileRows" not in s
+        assert "function fileListTog" not in s
+        assert "function wsTog(" not in s and "function toolTog(" not in s  # toggle qua factory
+        assert "function wsSelAll(" not in s and "function toolSelAll(" not in s
+        assert "createFileList(" in s  # cả 2 dựng list từ factory chung
+    assert "const _sel" not in ws and "const _toolSel" not in tool  # 1 store trung tâm
+    assert "let _wsAnchor" not in ws and "let _toolAnchor" not in tool  # anchor vào factory
+    assert "function selEnsure" in _src("app.js")
+    assert "function wsRow(" not in ws  # render chuỗi inline cũ đã xóa (wsRowClick ở lại)
+    assert "_wsList.selAll()" in INDEX_HTML.read_text(encoding="utf-8")
+    assert "_toolList.selAll()" in INDEX_HTML.read_text(encoding="utf-8")
+
+
+def test_source_pane_is_full_editor():
+    html = INDEX_HTML.read_text(encoding="utf-8")
+    assert 'id="tSrc" contenteditable="true"' in html  # nguồn sửa như editor thường
+    assert "copySrc()" in html  # nút copy nguồn cạnh preview/save
+    ws = _src("workspace.js")
+    assert "function copySrc()" in ws
+    assert "['tSrc','tOut'].forEach(id=>$(id).addEventListener('paste'" in ws  # chặn rich-text cả 2 pane
+    fr = _src("findreplace.js")
+    assert "['tSrc','tOut'].forEach(id=>$(id).addEventListener('input'" in fr  # gõ là xả highlight cũ
+    css = open(REPO / "web" / "css" / "app.css").read()
+    assert "#tSrc[contenteditable=true]:focus" in css  # focus ring như pane kết quả
+
+
+def test_project_memory_and_dirty_guard():
+    s = _src("projects.js")
+    assert "function esc(s)" in s  # helper escape dùng chung (settings/workspace/findreplace đều gọi)
+    assert "ct_proj" in s and "function persistProj" in s  # nhớ project qua F5/restart
+    assert "removeItem('ct_proj')" in s  # neo trỏ project đã mất: xóa, về rỗng
+    assert "function setProject" in s and "function goProjects" in s  # nav 1-project
+    assert "wsDirty()" in s  # đổi project khi pane bẩn: hỏi trước
+    assert "if(setProject(slug))" in s  # goWS: set trước bấm tab sau, guard không nổ toast oan
+    assert 'id="wProjName"' in INDEX_HTML.read_text(encoding="utf-8")  # nhãn thay dropdown
+    assert 'id="wProj"' not in INDEX_HTML.read_text(encoding="utf-8")  # dropdown đã gỡ
+    i = open(JS_DIR / "init.js").read()
+    assert "setProject(sv" in i  # boot mở đúng project đang làm
+    assert "function bootProject" in i  # retry khi server chưa lên sau restart
+    assert "toast('Chọn dự án đang làm trước.')" in i  # sidebar không project -> về tab Dự án
+    assert "beforeunload" in i and "_prOrig" in i  # F5/đóng/restart khi còn bẩn mới hỏi
+    assert "_paneSaved" in _src("workspace.js")  # baseline pane Nguồn/Kết quả
+
+
+def test_delete_scope_dialog():
+    html = INDEX_HTML.read_text(encoding="utf-8")
+    assert 'id="delDlg"' in html and 'aria-labelledby="delTitle"' in html
+    assert 'name="delScope"' in html and 'value="pair"' in html
+    for i in ("delCount", "delPairNote", "delSideLbl"):
+        assert f'id="{i}"' in html  # luật dangling-ref
+    assert "wsDelGo()" in html
+    s = _src("workspace.js")
+    assert "function wsDelGo" in s and "&side=${side}" in s  # side-only qua query
+    assert "delScope" in s and "cả cặp cùng tên nếu có" not in s  # hết confirm 1 câu chung chung
+
+
+def test_editor_download_and_rename_scope():
+    html = INDEX_HTML.read_text(encoding="utf-8")
+    assert "dlSrc()" in html and "dlRes()" in html
+    # nút tải nằm giữa copy và lưu ở cả 2 header editor
+    assert html.index("copySrc()") < html.index("dlSrc()") < html.index("saveSrc()")
+    assert html.index("copyTl()") < html.index("dlRes()") < html.index("saveRes()")
+    s = _src("workspace.js")
+    assert "function dlSide" in s and "createObjectURL" in s  # tải client-side, không qua server
+    assert "chưa lưu vào server" in s  # tải khi pane bẩn: hỏi trước
+    assert "wsRenameOne(f,n,side)" in s and "CẢ CẶP" in s  # đổi 1 file: hỏi cả cặp hay 1 bên
+    html = INDEX_HTML.read_text(encoding="utf-8")
+    assert html.index("js/batch.js") < html.index("js/workspace.js")  # khối chung load trước
+    assert html.index("js/batch.js") < html.index("js/tools.js")

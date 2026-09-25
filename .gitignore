@@ -23,7 +23,21 @@ uv.lock
 config/config.json
 config/keys.json
 config/providers.json
-config/providers.json.bak
+config/*.bak
 config/providers.json.tmp
 config/plugins.json
 workspace/
+
+# Cache công cụ / file IDE / build artifact chưa được bỏ qua
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+.env
+.env.*
+*.log
+Thumbs.db
+.cursor/
+.claude/
+.opencode/

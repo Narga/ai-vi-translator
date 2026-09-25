@@ -7,8 +7,10 @@ import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const ctx = {};
+const ctx = { document: { getElementById: () => null } }; // factory tạo ở top-level cần document stub
 vm.createContext(ctx);
+vm.runInContext( // toolPruneSel sống trong batch.js (factory dùng chung)
+    fs.readFileSync(path.join(here, '..', 'web', 'js', 'batch.js'), 'utf8'), ctx);
 vm.runInContext(
     fs.readFileSync(path.join(here, '..', 'web', 'js', 'tools.js'), 'utf8'), ctx);
 const { toolNeedsFiles, toolPruneSel } = ctx;
