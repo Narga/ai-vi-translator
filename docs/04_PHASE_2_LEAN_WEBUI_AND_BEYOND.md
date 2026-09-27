@@ -2,7 +2,7 @@
 > **Mục tiêu**: Xây dựng giao diện WebUI siêu nhẹ, phản hồi tức thì, phục vụ MỘT PHIÊN DỊCH TẠI MỘT THỜI ĐIỂM.  
 > **Cam kết**: Giúp người dùng thao tác prompt dễ hơn, kiểm tra chunk dễ hơn, sao chép / lưu file nhanh hơn và gửi lại tức thời khi cần.
 > **Phiên bản**: v3.0.0 (05/09/2026) — đặc tả gốc Phase 2 + cập nhật hiện hành (§3 rewrite theo UI thật, §4 contract mở rộng).
-> **Lưu ý đọc:** §1–§2 (nguyên tắc, kiến trúc) giữ nguyên giá trị. §3, §5 bước, §6 roadmap đã viết lại theo thực tế; chi tiết pha sau xem `docs/16_NEXT_PHASES.md`.
+> **Lưu ý đọc:** §1–§2 (nguyên tắc, kiến trúc) giữ nguyên giá trị. §3, §5 bước, §6 roadmap đã viết lại theo thực tế; chi tiết pha sau xem `docs/16_NEXT_PHASES.md`. Bố cục giao diện Workspace và luồng tương tác tài liệu được chuẩn hóa và nâng cấp theo mô hình Unified Workspace tại `docs/30_*` và kế hoạch thi công `docs/32_*`.
 >
 > **Stack chốt**: `main.py` stdlib (`http.server`, không FastAPI), frontend HTML/CSS/JS thuần (không build-chain React), tái dùng 100% `core/` Phase 1. 1 phiên in-flight, không queue/worker.
 

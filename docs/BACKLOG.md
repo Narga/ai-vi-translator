@@ -38,6 +38,20 @@
   chống đổi model lặng lẽ). Nhớ config per-project, `sendInfo` 3 dòng, layout
   sticky-toolbar, dark mode: để backlog khi UI hết rối.
 
+## ĐANG THI CÔNG — CẢI TẠO TRỰC TIẾP WEBUI: UNIFIED WORKSPACE (`docs/32_*` v3.0)
+
+> Triển khai trên branch `refactor/webui-unified-workspace`. Đã duyệt theo `docs/30_*` & `docs/32_*` (thay thế `docs/27_*`, loại bỏ `docs/31_*`).
+> Nghiệm thu bằng 10 tiêu chí UX của `docs/30_*` và 8 test gate kỹ thuật.
+
+- [ ] **Bước 0**: Khóa baseline `main`, tạo branch, cập nhật docs (`27_*`, `04_*`, `BACKLOG`, `ROADMAP`).
+- [ ] **Bước 1**: Nền tảng helper thuần & SSE stream (`parseSSEChunk`, `readSSEStream`, `saveSide`, `renderTranslateProgress`) + unit test Node.js thuần không phụ thuộc DOM stub giòn.
+- [ ] **Bước 2**: Chuyển đổi `<textarea class="pane">` thay `contenteditable` (loại bỏ `execCommand`, chuẩn hóa `.value`, sửa `findreplace.js` dùng `setSelectionRange`).
+- [ ] **Bước 3**: Đồng bộ Document List (`pairDocuments`, `filterDocuments`), ẩn hoàn toàn checkbox ngoài batch mode qua CSS `#wFilesWrap:not(.batch-mode) .wSel { display: none !important; }`. Click dòng nạp thẳng tài liệu.
+- [ ] **Bước 4**: Navigation cha–con (`showView('workspace')` từ card Dự án, bỏ nút "Biên dịch" ngang hàng và dọn `#v-tools`).
+- [ ] **Bước 5**: Thắt chặt an toàn tiến trình (`_runActive` synchronous lock trước `await`, snapshot `runProject`/`runFile`, cờ `_cancelRequested` chống rò rỉ batch).
+- [ ] **Bước 6**: Dialog & tiện ích theo context (chuyển `_wsTab` sang radio `side` tường minh, các tiện ích chạy theo tài liệu đang chọn).
+- [ ] **Bước 7**: Tối ưu layout 38/62, editor pane và responsive breakpoint `@media (max-width: 820px)`.
+
 ## P3 — Chỉ làm khi cần (hoãn dài hạn)
 
 - Token/chi phí ước tính trong dialog Gửi AI (hiển thị, không cam kết).

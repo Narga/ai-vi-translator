@@ -1,9 +1,8 @@
 # 27. Kế hoạch Workbench biên tập & xử lý AI
 
-> **Trạng thái:** Đề xuất để review, chưa triển khai  
-> **Ngày:** 19/09/2026  
-> **Mục tiêu:** Xây dựng một trang mới, chạy song song với UI hiện tại, để chọn,
-> biên tập, gửi AI xử lý, so sánh và lưu nội dung trong một luồng đơn giản.
+> **Trạng thái:** ĐÃ BỊ THAY THẾ (SUPERSEDED) ngày 27/09/2026 bởi `docs/30_*` và `docs/32_*`.  
+> **Lý do:** Kế hoạch xây dựng `/workbench` song song bị bác bỏ để tránh "Hội chứng hệ thống thứ hai" (Second-System Syndrome) và phân mảnh trải nghiệm. Thay vào đó, toàn bộ cải tiến về luồng tài liệu, biên tập kết quả và tối giản giao diện được hợp nhất trực tiếp vào Workspace hiện tại trên branch `refactor/webui-unified-workspace` (theo `docs/32_*`).  
+> **Ngày lập:** 19/09/2026 — Lưu trữ làm tài liệu đối chiếu lịch sử thiết kế.
 
 ## 1. Kết luận đề xuất
 
