@@ -57,11 +57,8 @@
 </section>
 <section id="v-workspace" class="view">
 <div class="hrow"><h2 style="margin:0">Biên dịch</h2>
+<b id="wProjName" title="Dự án đang làm (chọn ở tab Dự Án)">Chưa chọn dự án</b>
 <span id="wInfoBar"><span id="wExtraEst">Chưa nạp prompt.</span><span id="wFileInfo">Chưa chọn tập tin.</span></span></div>
-<div class="row">
-<b id="wProjName">Chưa chọn dự án</b>
-<button class="btn" onclick="goProjects()" title="Đổi sang dự án khác (hỏi trước nếu pane còn nháp chưa lưu)">Đổi dự án</button>
-</div>
 <div class="row">
 <span class="lbl-ic" title="Provider"><svg viewBox="0 0 16 16" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="2" width="10" height="5" rx="1"/><rect x="3" y="9" width="10" height="5" rx="1"/><path d="M5.5 4.5h.5M5.5 11.5h.5"/></svg></span> <select id="wProv"></select>
 <span class="lbl-ic" title="Model"><svg viewBox="0 0 16 16" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="4" width="8" height="8" rx="1"/><path d="M6 1v3M10 1v3M6 12v3M10 12v3M1 6h3M1 10h3M12 6h3M12 10h3"/></svg></span> <select id="wModel"></select><input id="wCustom" size="30" placeholder="custom model…" style="display:none">

@@ -10,10 +10,14 @@ $('ipTitle').value=d.title||'';$('ipAuthor').value=d.author||'';$('ipDesc').valu
 catch(e){toast(e.message,true);return;}
 infoDlg.showModal();}
 async function saveInfo(){if(!_infoSlug)return;
-try{await fetch('/api/projects/'+encodeURIComponent(_infoSlug)+'/info',{method:'PUT',headers:{'Content-Type':'application/json'},
+try{const r=await fetch('/api/projects/'+encodeURIComponent(_infoSlug)+'/info',{method:'PUT',headers:{'Content-Type':'application/json'},
 body:JSON.stringify({title:$('ipTitle').value,author:$('ipAuthor').value,description:$('ipDesc').value})}).then(J);
+if(r&&r.slug&&r.slug!==_infoSlug){ // đổi tên sách = đổi slug: bám theo slug mới
+if(_curProj===_infoSlug){_curProj=r.slug;persistProj();}
+_infoSlug=r.slug;}
 toast('Đã lưu thông tin.');}catch(e){toast(e.message,true);return;}
-infoDlg.close();listProjects();}
+infoDlg.close();await listProjects();
+if(_curProj)listFiles();}
 async function listProjects(){const d=await fetch('/api/projects').then(J);
 $('pCards').innerHTML=d.projects.map(p=>{const e=encodeURIComponent(p.slug);
 const n=p.sources||0,m=p.results||0,dn=p.done||0;
@@ -36,14 +40,19 @@ const _curP=$('prProj').value;
 const _opts=d.projects.map(p=>`<option value="${esc(p.slug)}">${esc(p.title||p.slug)}</option>`).join('');
 $('prProj').innerHTML=_opts;
 if([...$('prProj').options].some(o=>o.value===_curP))$('prProj').value=_curP;
+_projTitles={};d.projects.forEach(p=>{_projTitles[p.slug]=p.title||p.slug;});
 validCurProj(d.projects); // rename/xóa giữa chừng: dọn neo stale, cập nhật nhãn
-persistProj();}
-// Chủ sở hữu project hiện tại (nav 1-project: không đa nhiệm, vào qua card Dự án)
+paintProjName();persistProj();}
+// Chủ sở hữu project hiện tại (nav 1-project: không đa nhiệm, vào qua card Dự án;
+// chuyển project khác = bấm sidebar Dự Án — không còn nút "Đổi dự án" ở Biên dịch)
 let _curProj='';
+let _projTitles={}; // slug -> tên sách (nhãn Biên dịch hiện tên, không hiện slug)
+function projTitle(slug){return _projTitles[slug]||slug;}
+function paintProjName(){const lbl=$('wProjName');if(lbl)lbl.textContent=_curProj?projTitle(_curProj):'Chưa chọn dự án';}
 function validCurProj(projects){ // project mất/rename -> về rỗng + toast 1 lần, không kẹt tên ma
 if(_curProj&&!(projects||[]).some(p=>p.slug===_curProj)){_curProj='';
 try{localStorage.removeItem('ct_proj');}catch(e){}
-const lbl=$('wProjName');if(lbl)lbl.textContent='Chưa chọn dự án';
+paintProjName();
 toast('Dự án đang làm không còn — chọn lại ở tab Dự án.',true);}}
 function persistProj(){try{localStorage.setItem('ct_proj',_curProj);}catch(e){}}
 function setProject(slug){slug=slug||'';
@@ -52,14 +61,13 @@ _curProj=slug;_wsSrc=null;_wsRes=null;_selStore.files.clear();_selStore.proj=nul
 persistProj();
 Object.assign(_flt,{sortBy:'name',sortOrder:'asc',keyword:''});
 const kw=$('fltKw');if(kw)kw.value='';
-$('wProjName').textContent=slug||'Chưa chọn dự án';
+paintProjName();
 if(slug){listFiles();loadToolFiles();}
 return true;}
 function goWS(eslug){const slug=decodeURIComponent(eslug);
 // setProject TRƯỚC, bấm tab SAU: guard ở sidebar chỉ cho qua khi _curProj đã có,
 // bấm tab trước làm guard nổ toast oan + bật ngược về tab Dự án.
 if(setProject(slug))document.querySelector('[data-v=workspace]').click();}
-function goProjects(){document.querySelector('[data-v=projects]').click();}
 function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
 async function delProject(eslug){const slug=decodeURIComponent(eslug);
 if(!confirm('Xóa toàn bộ dự án '+slug+'?'))return;

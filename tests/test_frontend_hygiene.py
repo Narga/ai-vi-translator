@@ -134,6 +134,8 @@ def test_workspace_toolbar_regroup():
     assert "<details" not in ws
     assert 'id="wExtraBtn"' in html and 'id="wExtraPanel"' in html
     assert 'id="wInfoBar"' in html and 'id="wExtraEst"' in html and 'id="wFileInfo"' in html
+    css = open(REPO / "web" / "css" / "app.css").read()
+    assert "flex-direction: column" in css  # prompt + file: 2 dòng trong 1 khối info, không tràn
     # filter panel neo dưới nút (relative wrapper), label mỗi dòng
     assert "flt-h" in html and html.index('id="fltPanel"') > html.index('id="fltToolBtn"')
     assert "position:relative" in html
@@ -350,11 +352,15 @@ def test_project_memory_and_dirty_guard():
     assert "function esc(s)" in s  # helper escape dùng chung (settings/workspace/findreplace đều gọi)
     assert "ct_proj" in s and "function persistProj" in s  # nhớ project qua F5/restart
     assert "removeItem('ct_proj')" in s  # neo trỏ project đã mất: xóa, về rỗng
-    assert "function setProject" in s and "function goProjects" in s  # nav 1-project
+    assert "function setProject" in s and "goProjects" not in s  # nút Đổi dự án đã bỏ: đi lại bằng sidebar
     assert "wsDirty()" in s  # đổi project khi pane bẩn: hỏi trước
     assert "if(setProject(slug))" in s  # goWS: set trước bấm tab sau, guard không nổ toast oan
-    assert 'id="wProjName"' in INDEX_HTML.read_text(encoding="utf-8")  # nhãn thay dropdown
-    assert 'id="wProj"' not in INDEX_HTML.read_text(encoding="utf-8")  # dropdown đã gỡ
+    assert "_projTitles" in s and "function paintProjName" in s  # nhãn hiện tên sách, không hiện slug
+    html = INDEX_HTML.read_text(encoding="utf-8")
+    assert 'id="wProjName"' in html  # nhãn thay dropdown
+    assert "Đổi dự án" not in html  # nút đã bỏ
+    assert html.index('id="wProjName"') < html.index('id="wInfoBar"')  # tên dự án cùng hàng info Prompt
+    assert 'id="wProj"' not in html  # dropdown đã gỡ
     i = open(JS_DIR / "init.js").read()
     assert "setProject(sv" in i  # boot mở đúng project đang làm
     assert "function bootProject" in i  # retry khi server chưa lên sau restart

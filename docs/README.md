@@ -1,5 +1,5 @@
 # Hệ thống tài liệu: Content Translator
-> **Phiên bản**: v3.5.0 (25/09/2026) — sitemap liệt kê 100% file
+> **Phiên bản**: v3.6.0 (27/09/2026) — sitemap liệt kê 100% file
 > **Tôn chỉ**: **Minimalist — Single-User — Hiệu Quả — Nhanh — UI Siêu Nhẹ & Thực Dụng**
 > **Bản chất**: **"Công cụ gửi nội dung cho AI và nhận bản dịch về, phục vụ duy nhất một người dùng."**
 
@@ -40,6 +40,9 @@
 | [`27_KE_HOACH_WORKBENCH_BIEN_TAP_AI.md`](27_KE_HOACH_WORKBENCH_BIEN_TAP_AI.md) | Đề xuất trang Workbench biên tập & xử lý AI — **chưa triển khai** | sống (chờ duyệt) |
 | [`28_BAN_GIAO_THI_CONG_8_BUOC.md`](28_BAN_GIAO_THI_CONG_8_BUOC.md) | Bàn giao thi công 8 bước 19/09: nhật ký từng bước + checklist test tay B1–B9 | sống |
 | [`29_BAO_CAO_GOP_FILE_LIST_VA_DIALOG_CONG_CU.md`](29_BAO_CAO_GOP_FILE_LIST_VA_DIALOG_CONG_CU.md) | Gộp file-list + 4 công cụ file thành nút/`<dialog>` (Bước 5 dọn `#v-tools` còn dở) | sống |
+| [`30_DANH_GIA_LUONG_DU_AN_BIEN_DICH_VA_UX_TOI_GIAN.md`](30_DANH_GIA_LUONG_DU_AN_BIEN_DICH_VA_UX_TOI_GIAN.md) | Đánh giá luồng Dự án → Biên dịch, phân biệt code tối giản và UX tối giản | đề xuất để review |
+| [`31_KE_HOACH_TRIEN_KHAI_WUI_DU_AN_PLUS.md`](31_KE_HOACH_TRIEN_KHAI_WUI_DU_AN_PLUS.md) | Kế hoạch handoff triển khai UI mới trong `wui/`, thử nghiệm branch riêng rồi thay UI cũ | đề xuất để review |
+| [`32_KE_HOACH_CAI_TAO_TRUC_TIEP_WEBUI_TREN_BRANCH_MOI.md`](32_KE_HOACH_CAI_TAO_TRUC_TIEP_WEBUI_TREN_BRANCH_MOI.md) | Kế hoạch cải tạo trực tiếp `web/` trên branch riêng (8 bước, chốt 5 blocker + mã handoff) | đề xuất để review |
 
 ### Lưu trữ (đọc khi cần tra cứu — không xóa)
 
@@ -55,4 +58,4 @@
 
 - Contract sống ở mặt tiền; plan-done/spec-cũ/báo cáo-phiên xuống `archive/`.
 - Backlog duy nhất là `BACKLOG.md` (không mở file backlog thứ hai).
-- Thêm tài liệu sống mới: đặt số tiếp theo (`30_*`), ghi 1 dòng vào bảng trên.
+- Thêm tài liệu sống mới: đặt số tiếp theo (`33_*`), ghi 1 dòng vào bảng trên.

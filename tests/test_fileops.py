@@ -2,8 +2,8 @@
 
 import pytest
 
-from core.fileops import guard_name, list_names, read_text_strict, unique_name, \
-    write_bytes_no_overwrite
+from core.fileops import guard_name, list_names, read_text_strict, slugify, \
+    unique_name, unique_slug, write_bytes_no_overwrite
 
 
 def test_guard_name():
@@ -11,6 +11,19 @@ def test_guard_name():
     for bad in ("", "   ", ".", "..", "a/b", "a\\b", "../x", None, 123):
         with pytest.raises(ValueError):
             guard_name(bad)
+
+
+def test_slugify_ascii_no_diacritics(tmp_path):
+    # slug thư mục dạng không dấu, chỉ [a-z0-9_-]
+    assert slugify("Truyện Kiếm Hiệp") == "truyen_kiem_hiep"
+    assert slugify("Đêm Dài Lắm Mộng") == "dem_dai_lam_mong"
+    assert slugify("  Tam-Quốc: Diễn Nghĩa!  ") == "tam-quoc_dien_nghia"
+    assert slugify("") == "du-an" and slugify("   ") == "du-an"
+    assert slugify("---") == "du-an"  # toàn ký tự lạ -> fallback
+    (tmp_path / "truyen_kiem_hiep").mkdir()
+    assert unique_slug(tmp_path, "truyen_kiem_hiep") == "truyen_kiem_hiep_2"
+    (tmp_path / "truyen_kiem_hiep_2").mkdir()
+    assert unique_slug(tmp_path, "truyen_kiem_hiep") == "truyen_kiem_hiep_3"
 
 
 def test_unique_name_chain(tmp_path):

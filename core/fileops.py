@@ -167,11 +167,14 @@ def read_doc_limited(target: Path) -> str:
 
 
 def slugify(text: str, fallback: str = "du-an") -> str:
-    """Tên sách -> slug thư mục: thường, gạch dưới, giữ chữ Unicode, không đặc biệt."""
+    """Tên sách -> slug thư mục ASCII không dấu: thường, gạch dưới, chỉ [a-z0-9_-].
+    VD: "Truyện Kiếm Hiệp" -> "truyen_kiem_hiep". Trống -> fallback."""
     import re
-    s = unicodedata.normalize("NFC", (text or "").strip().lower())
+    s = unicodedata.normalize("NFD", (text or "").strip().lower())
+    s = "".join(c for c in s if unicodedata.category(c) != "Mn")  # khử dấu tổ hợp
+    s = s.replace("đ", "d")  # đ không phân rã ở NFD nên thay tay (đã lower)
     s = re.sub(r"[\s_]+", "_", s)
-    s = re.sub(r"[^\w-]", "", s, flags=re.UNICODE).strip("_-")
+    s = re.sub(r"[^a-z0-9_-]", "", s).strip("_-")
     return s or fallback
 
 

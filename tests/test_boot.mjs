@@ -98,6 +98,8 @@ await vm.runInContext(`listProjects().then(() => {
     if (!$('pCards').innerHTML.includes('tam-quoc')) throw new Error('cards trống');
     if ($('wProjName').textContent !== 'Chưa chọn dự án') throw new Error('nhãn project sai mặc định');
     if (typeof goWS !== 'function') throw new Error('thiếu goWS');
+    if (typeof projTitle !== 'function') throw new Error('thiếu projTitle');
+    if (projTitle('tam-quoc') !== 'Tam Quoc') throw new Error('nhãn phải hiện tên sách, không hiện slug');
 })`, ctx);
 
 console.log('boot smoke: OK (14 file tải được, listProjects render đủ 2 project)');

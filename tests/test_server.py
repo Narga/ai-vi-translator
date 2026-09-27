@@ -61,7 +61,7 @@ def call(base, method, path, body=None, raw=None):
 def test_health(app):
     s, b = call(app, "GET", "/api/health")
     d = json.loads(b)
-    assert s == 200 and d["ok"] is True and d["version"] == "3.5.0"  # lệch version = server cũ
+    assert s == 200 and d["ok"] is True and d["version"] == "3.6.0"  # lệch version = server cũ
     assert "started_at" in d  # đổi sau restart -> phát hiện tiến trình cũ
 
 
@@ -598,22 +598,26 @@ def test_project_create_info_and_cards(app):
                 {"title": "Truyện Kiếm Hiệp", "author": "Tác Giả", "description": "Mô tả"})
     assert s == 200
     slug = json.loads(b)["slug"]
-    assert slug  # slug tự sinh từ tên sách
+    assert slug == "truyen_kiem_hiep"  # slug không dấu
     eslug = urllib.parse.quote(slug, safe="")
     s, b = call(app, "POST", "/api/projects",
                 {"title": "Truyện Kiếm Hiệp", "author": "X", "description": ""})
-    assert s == 200 and json.loads(b)["slug"] != slug  # trùng tên -> slug_2
+    assert s == 200 and json.loads(b)["slug"] == "truyen_kiem_hiep_2"  # trùng tên -> suffix số
     s, b = call(app, "GET", f"/api/projects/{eslug}/info")
     d = json.loads(b)
     assert s == 200 and d["title"] == "Truyện Kiếm Hiệp" and d["author"] == "Tác Giả"
-    s, _ = call(app, "PUT", f"/api/projects/{eslug}/info",
+    s, b = call(app, "PUT", f"/api/projects/{eslug}/info",
                 {"title": "Tên Mới", "author": "A2", "description": "D2"})
     assert s == 200
+    new_slug = json.loads(b)["slug"]
+    assert new_slug == "ten_moi"  # đổi tên sách = đổi slug thư mục
     s, b = call(app, "GET", "/api/projects")
     ps = {p["slug"]: p for p in json.loads(b)["projects"]}
-    assert ps[slug]["title"] == "Tên Mới" and ps[slug]["done"] == 0
+    assert slug not in ps and ps[new_slug]["title"] == "Tên Mới" and ps[new_slug]["done"] == 0
     assert set(("slug", "title", "author", "description", "sources", "results", "done")) \
-        <= set(ps[slug])
+        <= set(ps[new_slug])
+    s, b = call(app, "GET", f"/api/projects/{urllib.parse.quote(new_slug, safe='')}/info")
+    assert s == 200 and json.loads(b)["title"] == "Tên Mới"
     s, _ = call(app, "PUT", "/api/projects/../evil/info", {"title": "x"})
     assert s in (400, 404)
 

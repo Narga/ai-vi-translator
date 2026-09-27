@@ -212,7 +212,7 @@ class Handler(BaseHTTPRequestHandler):
     # database: _upsert/_delete/_rename_file_row, _delete_project_rows
     # HTTP response: _json/_err (không đoán path ở handler, không tự xử conflict riêng)
     # SSE session: _translate_lock + _active_job + _cancel_event, giải phóng ở finally
-    server_version = "ContentTranslator/3.5.0"
+    server_version = "ContentTranslator/3.6.0"
 
     # ---- helpers ----
     def _json(self, obj, status=200):
@@ -328,7 +328,7 @@ class Handler(BaseHTTPRequestHandler):
         fh = SafeFileHandler()
 
         if u.path == "/api/health":
-            return self._json({"ok": True, "version": "3.5.0", "started_at": _STARTED_AT})
+            return self._json({"ok": True, "version": "3.6.0", "started_at": _STARTED_AT})
 
         if u.path == "/api/plugins":
             from plugins import list_status
@@ -1166,13 +1166,58 @@ class Handler(BaseHTTPRequestHandler):
                 return self._err(str(e), 404)
             except ValueError as e:
                 return self._err(str(e))
+            title = (data.get("title") or "").strip()
+            author = (data.get("author") or "").strip()
+            description = (data.get("description") or "").strip()
             try:
-                _save_project_meta(slug, (data.get("title") or "").strip(),
-                                   (data.get("author") or "").strip(),
-                                   (data.get("description") or "").strip())
+                # Đổi tên sách = đổi slug thư mục (slug không dấu, trùng -> _2, _3...).
+                # Chỉ rename khi title thật sự đổi so với đang lưu (sửa author/mô tả
+                # không đụng thư mục); job đang chạy trong project thì 409.
+                from core.fileops import slugify, unique_slug
+                fh = SafeFileHandler()
+                con0 = get_db()
+                row0 = con0.execute("SELECT title FROM projects WHERE slug=?",
+                                    (slug,)).fetchone()
+                con0.close()
+                old_title = row0[0] if row0 else ""
+                new_slug = slug
+                if title and title != (old_title or ""):
+                    cand = slugify(title)
+                    if cand != slug:
+                        if _job_blocks(slug):
+                            return self._err("Dự án đang có phiên dịch chạy, chờ xong rồi đổi tên.", 409)
+                        new_slug = unique_slug(fh.base_dir / "projects", cand)
+                        old_dir = fh.require_project_dir(slug)
+                        new_dir = fh.base_dir / "projects" / new_slug
+                        old_dir.rename(new_dir)  # cùng filesystem (workspace), atomic
+                if new_slug != slug:
+                    con = get_db()
+                    con.execute("UPDATE files SET project_slug=? WHERE project_slug=?",
+                                (new_slug, slug))
+                    con.execute("UPDATE projects SET slug=?, title=?, author=?,"
+                                " description=? WHERE slug=?",
+                                (new_slug, title, author, description, slug))
+                    con.commit()
+                    con.close()
+                    try:  # nhật ký tool bám slug mới (best-effort, hỏng không fail rename)
+                        from core.log_db import LOG_DB_PATH
+                        import sqlite3 as _sq
+                        if LOG_DB_PATH.is_file():
+                            lc = _sq.connect(LOG_DB_PATH)
+                            lc.execute("UPDATE events SET project_slug=? WHERE project_slug=?",
+                                       (new_slug, slug))
+                            lc.commit()
+                            lc.close()
+                    except Exception:
+                        pass
+                    _save_project_meta(new_slug, title, author, description)
+                else:
+                    _save_project_meta(slug, title, author, description)
+            except FileExistsError as e:
+                return self._err(str(e), 409)
             except OSError as e:
                 return self._err(f"Không ghi được manifest: {e}", 500)
-            return self._json({"ok": True})
+            return self._json({"ok": True, "slug": new_slug})
 
         if u.path == "/api/settings":
             data = self._body_json()

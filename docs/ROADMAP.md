@@ -1,7 +1,7 @@
 # LỘ TRÌNH PHÁT TRIỂN TƯƠNG LAI (FUTURE ROADMAP)
 > **Tài liệu**: Lưu trữ các tính năng nâng cao được dời lại từ Phase 1 & Phase 2 nhằm giữ cho lõi gửi–nhận của dự án luôn tinh gọn, nhẹ và không phát sinh lỗi.  
 > **Địa chỉ**: `docs/ROADMAP.md`
-> **Phiên bản**: v3.5.0 (25/09/2026) — Tái cấu trúc lõi 8 bước & gộp công cụ file vào cột Tập tin (hồ sơ `docs/28_BAN_GIAO_THI_CONG_8_BUOC.md`, `docs/29_BAO_CAO_GOP_FILE_LIST_VA_DIALOG_CONG_CU.md`); backlog chuẩn ở `docs/BACKLOG.md`; style guide `docs/23_UI_STYLE_GUIDE.md`.
+> **Phiên bản**: v3.6.0 (27/09/2026) — Tên dự án + slug không dấu & gọn header Biên dịch (nhãn hiện tên sách, `PUT .../info` đổi slug theo tên, khối info 2 dòng; hồ sơ review `docs/30_*`, `docs/31_*`, `docs/32_*`); backlog chuẩn ở `docs/BACKLOG.md`; style guide `docs/23_UI_STYLE_GUIDE.md`.
 
 ---
 
@@ -9,12 +9,24 @@
 
 > Chi tiết & điều kiện: `docs/BACKLOG.md` (nơi duy nhất ghi việc chưa làm). Litmus test trước mọi mục mới (manifesto §5).
 
+- [ ] **Chốt hướng UI trước khi thi công — `30_*` vs `31_*` vs `32_*` (chờ review)**: `30_*` đề xuất workspace-nằm-trong-dự-án và *không* xây trang Workbench song song (mâu thuẫn trực tiếp mục Workbench `27_*` dưới đây — cần quyết 1 hướng); `31_*` (UI mới `wui/` Dự án+ trên branch riêng, 9 giai đoạn P0→P1, cutover sau cổng nghiệm thu) vs `32_*` (cải tạo trực tiếp `web/` trên branch `refactor/webui-unified-workspace`, 8 bước: readSSE, `<textarea>`, gộp document-list, `showView()`, run-guard) — chọn 1, hướng còn lại xuống `archive/`.
+- [ ] **Nợ test tay v3.6.0**: đổi tên sách → slug đổi thật trên trình duyệt (F5 sau rename, đổi project giữa chừng với pane bẩn, tạo trùng tên → `…_2`, project slug Unicode cũ vẫn mở được); header Biên dịch với tên sách/file dài (ellipsis, wrap, không tràn).
 - [ ] **Test tay trên trình duyệt thật — checklist B1→B9** (`docs/28_*` §B): auto-save + gửi 1 file, nút Dịch lại, phím tắt Cmd/Ctrl+Enter/S/F/Esc + badge filter-model, selection dùng chung Biên dịch ↔ Công cụ, tìm/lọc hồi quy, nav 1-project (vùng từng crash boot — soi kỹ), dịch nhiều chunk + merge + cancel, cấu hình/provider/upload, tab Nhật ký, tab Tài liệu.
 - [ ] **Dọn `#v-tools` — Bước 5 của `docs/29_*` (4 nút đã xong nên mới làm được)**: xóa `<section id="v-tools">`, sidebar `data-v="tools"`, `_toolList` / `loadToolFiles` / `loadToolPanel` trong `web/js/tools.js` + `web/js/init.js`; viết lại `test_tools_wiring_and_safety` và `test_shift_select_shared_helper` theo UI mới.
 - [ ] **Workbench biên tập & xử lý AI** (`docs/27_*`, đề xuất 19/09/2026 — **chưa triển khai**): trang mới chạy song song, 1 tài liệu/lần, nguồn ↔ "Kết quả AI" cạnh nhau, batch là hành động riêng.
 - [ ] Rà soát toàn bảng 52 dòng endpoint trong `docs/04_PHASE_2_LEAN_WEBUI_AND_BEYOND.md` với `main.py` hiện tại (3 dòng `side=` của `DELETE .../files` / `POST .../rename` / `GET .../file` đã cập nhật ở 3.5.0; phần còn lại chưa đối chiếu 1:1).
 - [ ] Test tay còn nợ từ các phiên trước (nguồn: §14, §13, §12, §4 dưới đây + `docs/BACKLOG.md` P3): responsive nhiều độ phân giải (breakpoint 820px); vòng export→import và archive→restore trên file thật + project 50–100MB; mở `.epub` trong Sigil/Calibre; tab Nhật ký sau F5 + Copy + Xóa.
 - [ ] P3 — chỉ làm khi cần (`docs/BACKLOG.md`): token/chi phí ước tính trong dialog Gửi AI; dry-run + undo `.bak` cho find-replace; glossary UI; handoff tóm tắt nối tiếp; trích xuất thực thể/nhân vật.
+
+---
+
+## 16. HOÀN THÀNH v3.6.0 (27/09/2026) — TÊN DỰ ÁN + SLUG KHÔNG DẤU & GỌN HEADER BIÊN DỊCH
+
+- [x] Bỏ nút "Đổi dự án" ở trang Biên dịch (chuyển project bằng sidebar tab Dự Án, gỡ hàm `goProjects()` chết theo); nhãn `#wProjName` dời lên cùng hàng cụm info Prompt, hiện **tên sách** qua map `_projTitles` + `paintProjName()` thay vì slug.
+- [x] Slug ASCII không dấu (`core/fileops.slugify`: NFD khử dấu + `đ→d`, chỉ `[a-z0-9_-]`; trùng tên → `…_2`, `…_3` như cũ); `PUT .../info` đổi tên sách thì đổi luôn slug thư mục (dời thư mục + `UPDATE projects/files`/manifest/nhật ký, trả slug mới; sửa author/mô tả giữ slug; 409 khi đang dịch).
+- [x] Cụm info Prompt + file gộp 1 khối 2 dòng (`#wInfoBar` column, mỗi dòng ellipsis; header cho wrap, `#wProjName` flex co giãn) — tên sách/file dài không tràn hay che nhau.
+- [x] Hồ sơ review mới (chưa thi công, chờ duyệt): `docs/30_*` đánh giá luồng Dự án → Biên dịch, `docs/31_*` kế hoạch UI `wui/`, `docs/32_*` kế hoạch cải tạo trực tiếp `web/` (xem mục ★ đầu file để chốt hướng).
+- [x] Test: `test_slugify_ascii_no_diacritics`, `PUT /info` rename e2e trong `test_project_create_info_and_cards`, hygiene khóa layout 1-khối-2-dòng + nhãn tên-sách, `test_boot.mjs` assert `projTitle()`.
 
 ---
 

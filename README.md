@@ -49,7 +49,7 @@ Mọi lượt chạy được log vào `workspace/app.db`. File nguồn bắt bu
 python main.py   # mở http://127.0.0.1:8000 (WebUI backend trong cùng file)
 ```
 
-7 trang: Dự Án (cards, tiến độ, nhập/xuất/lưu trữ/kho) → Biên Dịch (file sources/results theo tab, dual editor đọc–sửa được, tìm/thay regex, gộp/tuần tự, hủy, tiến độ; **4 nút công cụ file Ghép / Chia / Đổi dạng / EPUB nằm ngay cột Tập tin**; phím tắt Cmd/Ctrl+Enter gửi, +S lưu, +F tìm, Esc đóng dialog) →
+7 trang: Dự Án (cards, tiến độ, nhập/xuất/lưu trữ/kho; đổi tên sách trong Thông tin thì đổi luôn slug thư mục — ASCII không dấu, trùng tên → `…_2`) → Biên Dịch (tên dự án hiện trên header cùng khối info Prompt 2 dòng, file sources/results theo tab, dual editor đọc–sửa được, tìm/thay regex, gộp/tuần tự, hủy, tiến độ; **4 nút công cụ file Ghép / Chia / Đổi dạng / EPUB nằm ngay cột Tập tin**; phím tắt Cmd/Ctrl+Enter gửi, +S lưu, +F tìm, Esc đóng dialog) →
 Prompt (mở ngay khi chọn, đổi tên/xóa/backup vào dự án, bảng biến placeholder) → Công Cụ (bật/tắt plugin; 4 công cụ file đã dời sang cột Tập tin ở Biên Dịch) → Cấu Hình → Nhật Ký (lịch sử tool+AI, lọc, copy, xóa) → Tài Liệu. Một phiên dịch tại một thời điểm, stream từng chunk qua SSE, atomic write bảo vệ output. File nguồn không phải UTF-8 hợp lệ bị từ chối ngay (lưu lại UTF-8 rồi dịch tiếp).
 
 ## Cấu trúc

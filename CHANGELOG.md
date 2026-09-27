@@ -4,6 +4,16 @@ Mọi thay đổi đáng chú ý của dự án được ghi tại đây, theo
 [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/) và
 [Semantic Versioning](https://semver.org/lang/vi/).
 
+## [3.6.0] - 2026-09-27 — Tên dự án + slug không dấu & gọn header Biên dịch
+
+### Added
+- Hồ sơ review mới mặt tiền: `docs/30_*` (đánh giá luồng Dự án → Biên dịch, code tối giản vs UX tối giản), `docs/31_*` (kế hoạch UI mới `wui/` Dự án+ trên branch riêng), `docs/32_*` (kế hoạch cải tạo trực tiếp `web/` trên branch `refactor/webui-unified-workspace`, chốt 5 blocker + mã handoff).
+
+### Changed
+- Bỏ nút "Đổi dự án" ở trang Biên dịch (chuyển project bằng sidebar tab Dự Án); tên dự án dời lên cùng hàng với cụm info Prompt (`Prompt chính … ≈ … ký tự/chunk`); nhãn hiện **tên sách** thay vì slug thư mục.
+- Cụm info Prompt + file gộp thành 1 khối 2 dòng (mỗi dòng ellipsis, hàng header cho wrap) — tên sách/file dài không còn tràn khung hay che nhau.
+- Slug project dạng ASCII không dấu (`Truyện Kiếm Hiệp` → `truyen_kiem_hiep`, trùng tên → `…_2`, `…_3`); đổi tên sách ở dialog Thông tin thì đổi luôn slug thư mục (dời thư mục + cập nhật `projects`/`files`/manifest/nhật ký, trả slug mới; sửa author/mô tả giữ nguyên slug; 409 khi đang dịch).
+
 ## [3.5.0] - 2026-09-25 — Tái cấu trúc lõi 8 bước & gộp công cụ file vào cột Tập tin
 
 > Hồ sơ thi công: `docs/26_*` (kế hoạch) → `docs/28_*` (bàn giao + checklist test tay) → `docs/29_*` (gộp file-list).
