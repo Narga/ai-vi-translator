@@ -7,12 +7,14 @@ const _selStore={proj:null,files:new Set()};
 function selEnsure(){if(_selStore.proj!==wsProj()){_selStore.proj=wsProj();_selStore.files.clear();}
 return _selStore.files;}
 document.querySelectorAll('#side [data-v]').forEach(b=>b.onclick=()=>{
+document.body.classList.remove('navopen'); // đóng drawer mobile sau khi chọn
 document.querySelectorAll('#side [data-v]').forEach(x=>x.classList.remove('on'));
 b.classList.add('on');document.querySelectorAll('.view').forEach(v=>v.classList.remove('on'));
 $('v-'+b.dataset.v).classList.add('on');try{localStorage.setItem('ct_view',b.dataset.v);}catch(e){}
 if(b.dataset.v==='docs'&&typeof loadDocList==='function')loadDocList();});
 try{const _v0=localStorage.getItem('ct_view');
-if(_v0){const _t=document.querySelector('#side [data-v="'+_v0+'"]');if(_t)_t.click();}}catch(e){}
+if(_v0&&document.getElementById('v-'+_v0)){const _t=document.querySelector('#side [data-v="'+_v0+'"]');
+if(_t)_t.click();else showView(_v0);}}catch(e){}
 $('tog').onclick=()=>$('side').classList.toggle('mini');
 const J=r=>{if(!r.ok)return r.json().then(j=>{throw new Error(j.error||r.status)});return r.json()};
 
@@ -66,12 +68,15 @@ return state.terminal;
 // Điều hướng tập trung (Bước 4): không phụ thuộc nút sidebar còn tồn tại hay không.
 function showView(name){
 if(typeof document==='undefined')return;
-document.querySelectorAll('.view').forEach(v=>v.classList.remove('on'));
 const target=document.getElementById('v-'+name);
-if(target)target.classList.add('on');
+if(!target)return;
+document.querySelectorAll('.view').forEach(v=>v.classList.remove('on'));
+target.classList.add('on');
 document.querySelectorAll('#side [data-v]').forEach(b=>{b.classList.toggle('on',b.dataset.v===name);});
 try{localStorage.setItem('ct_view',name);}catch(e){}
 if(name==='docs'&&typeof loadDocList==='function')loadDocList();}
+// Drawer mobile: nút 3 gạch bật/tắt sidebar phủ toàn màn hẹp.
+function navToggle(){try{document.body.classList.toggle('navopen');}catch(e){}}
 // Khóa/mở controls khi AI chạy — visual only, guard thật nằm ở rejectWhileRunning() (workspace.js).
 function setRunning(b){
 try{document.body.classList.toggle('running',!!b);}catch(e){}
@@ -79,13 +84,14 @@ document.querySelectorAll('[data-run-lock]').forEach(x=>{x.disabled=!!b;});
 const s=$('wSendBtn');if(s)s.disabled=!!b;}
 // phím tắt trang Biên dịch (Cmd macOS lẫn Ctrl): Enter=Gửi, S=Lưu, F=Tìm, Esc=đóng dialog
 document.addEventListener('keydown',e=>{
-if(e.key==='Escape'){['sendDlg','findDlg','delDlg','rnDlg','prevDlg','diffDlg','mergeDlg','splitDlg','convertDlg','epubDlg','dirtyDlg'].forEach(id=>{const d=$(id);if(d&&d.open)d.close();});return;}
+if(e.key==='Escape'){document.body.classList.remove('navopen');const fp=$('findPanel');if(fp&&fp.style.display!=='none')fp.style.display='none';
+['sendDlg','delDlg','rnDlg','prevDlg','diffDlg','mergeDlg','splitDlg','convertDlg','epubDlg','dirtyDlg'].forEach(id=>{const d=$(id);if(d&&d.open)d.close();});return;}
 if(!(e.metaKey||e.ctrlKey))return;
 if(!$('v-workspace')||!$('v-workspace').classList.contains('on'))return;
 const k=e.key.toLowerCase();
 if(k==='enter'){e.preventDefault();const b=$('wSendBtn');if(b&&!b.disabled)sendOpen();}
 else if(k==='s'){e.preventDefault();saveRes();} // chặn Save Webpage của trình duyệt
-else if(k==='f'){e.preventDefault();findDlg.showModal();}});
+else if(k==='f'){e.preventDefault();toggleFindPanel(true);}});
 async function restartSrv(){if(!confirm('Khởi động lại server? Trang sẽ tự tải lại sau ~4 giây.'))return;
 try{await fetch('/api/restart',{method:'POST'}).then(J);}catch(e){}
 toast('Server đang khởi động lại — trang tự tải lại sau ~4 giây.');

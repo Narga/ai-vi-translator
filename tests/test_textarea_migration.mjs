@@ -42,12 +42,19 @@ test('diff/preview đọc pane qua .value', () => {
 
 test('find dialog: nút Tìm kiếm + tên nút rõ + danh sách vị trí', () => {
   const html = fs.readFileSync(path.join(root, 'web', 'index.html'), 'utf8');
+  assert.ok(!html.includes('id="findDlg"'), 'còn dialog modal cũ (che màn hình)');
+  assert.ok(html.includes('id="findPanel"'), 'thiếu panel fullwidth trên nhật ký');
   assert.ok(html.includes('onclick="fSearch()"'), 'thiếu nút Tìm kiếm cạnh ô từ khóa');
   assert.ok(html.includes('Tìm lên') && html.includes('Tìm xuống'), 'nút Trước/Tiếp chưa đổi tên rõ');
   assert.ok(html.includes('Thay thế'), 'nút Thay chưa đổi tên');
   assert.ok(html.includes('id="fHits"'), 'thiếu vùng danh sách vị trí');
+  assert.ok(html.includes('id="findActions"'), '5 nút action chưa gom 1 dòng');
+  assert.ok(html.includes('id="tSrcHl"') && html.includes('id="tOutHl"'), 'thiếu lớp nền highlight');
+  assert.match(fr, /function toggleFindPanel\(/);
   assert.match(fr, /function fSearch\(\)/);
   assert.match(fr, /function fHitsRender\(\)/);
+  assert.match(fr, /function hlRender\(/);
+  assert.match(fr, /compositionstart/);
 });
 
 test('find/replace dùng setSelectionRange, không execCommand/mark trên textarea', () => {

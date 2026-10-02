@@ -11,7 +11,7 @@ import vm from 'node:vm';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const ORDER = ['app.js', 'projects.js', 'batch.js', 'workspace.js', 'filetools.js', 'preview.js',
-  'diff.js', 'docs.js', 'findreplace.js', 'prompts.js', 'tools.js',
+  'diff.js', 'docs.js', 'findreplace.js', 'prompts.js',
   'settings.js', 'history.js', 'init.js'];
 
 function makeEl(id) {

@@ -49,8 +49,8 @@ Mọi lượt chạy được log vào `workspace/app.db`. File nguồn bắt bu
 python main.py   # mở http://127.0.0.1:8000 (WebUI backend trong cùng file)
 ```
 
-7 trang: Dự Án (cards, tiến độ, nhập/xuất/lưu trữ/kho; đổi tên sách trong Thông tin thì đổi luôn slug thư mục — ASCII không dấu, trùng tên → `…_2`) → Biên Dịch (tên dự án hiện trên header cùng khối info Prompt 2 dòng, file sources/results theo tab, dual editor đọc–sửa được, tìm/thay regex, gộp/tuần tự, hủy, tiến độ; **4 nút công cụ file Ghép / Chia / Đổi dạng / EPUB nằm ngay cột Tập tin**; phím tắt Cmd/Ctrl+Enter gửi, +S lưu, +F tìm, Esc đóng dialog) →
-Prompt (mở ngay khi chọn, đổi tên/xóa/backup vào dự án, bảng biến placeholder) → Công Cụ (bật/tắt plugin; 4 công cụ file đã dời sang cột Tập tin ở Biên Dịch) → Cấu Hình → Nhật Ký (lịch sử tool+AI, lọc, copy, xóa) → Tài Liệu. Một phiên dịch tại một thời điểm, stream từng chunk qua SSE, atomic write bảo vệ output. File nguồn không phải UTF-8 hợp lệ bị từ chối ngay (lưu lại UTF-8 rồi dịch tiếp).
+6 trang: Dự Án (cards, tiến độ, nhập/xuất/lưu trữ/kho; đổi tên sách trong Thông tin thì đổi luôn slug thư mục — ASCII không dấu, trùng tên → `…_2`; bấm tên sách mở thẳng Biên Dịch) → Biên Dịch (tên dự án hiện trên header cùng khối info Prompt 2 dòng, file sources/results theo tab, dual editor textarea đọc–sửa được, tìm/thay regex + highlight + danh sách vị trí, gộp/tuần tự, hủy, tiến độ, đối chiếu đĩa khi rớt sự kiện; **4 nút công cụ file Ghép / Chia / Đổi dạng / EPUB nằm ngay cột Tập tin**; phím tắt Cmd/Ctrl+Enter gửi, +S lưu, +F tìm, Esc đóng) →
+Prompt (mở ngay khi chọn, đổi tên/xóa/backup vào dự án, bảng biến placeholder) → Cấu Hình (bật/tắt plugin ở Card E) → Nhật Ký (lịch sử tool+AI, lọc, copy, xóa) → Tài Liệu. Một phiên dịch tại một thời điểm, stream từng chunk qua SSE, atomic write bảo vệ output. File nguồn không phải UTF-8 hợp lệ bị từ chối ngay (lưu lại UTF-8 rồi dịch tiếp).
 
 ## Cấu trúc
 
@@ -63,7 +63,7 @@ plugins/         registry + convert/epub/splitmerge (bật/tắt config/plugins.
 prompts/         prompt *.txt (thêm file = thêm prompt)
 run.py           CLI Phase 1        main.py  WebUI backend (stdlib http.server)
 web/index.html   UI shell           web/css/   tokens + components
-web/js/          JS theo trang (app/batch/init/projects/workspace/findreplace/filetools/prompts/tools/history/settings)
+web/js/          JS theo trang (app/batch/init/projects/workspace/findreplace/filetools/prompts/history/settings)
 web/vendor/      lib vendored khi duyệt (marked, DOMPurify, diff-match-patch)
 workspace/       sources/results/assets + archive/ + app.db (gitignore, riêng tư)
 tests/           pytest (mock, không gọi API thật) + test node .mjs
@@ -72,9 +72,8 @@ tests/           pytest (mock, không gọi API thật) + test node .mjs
 ## Test
 
 ```bash
-python -m pytest tests/ -q        # 263 test, mock hết, không gọi API thật
-node tests/test_boot.mjs && node tests/test_sel_range.mjs \
-  && node tests/test_batch_skip.mjs && node tests/test_tool_logic.mjs   # smoke-test boot + selection phía trình duyệt
+python -m pytest tests/ -q        # mock hết, không gọi API thật
+node --test tests/*.mjs           # logic thuần + smoke boot phía trình duyệt
 ```
 
 ## Thay đổi

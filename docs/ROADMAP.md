@@ -1,7 +1,7 @@
 # LỘ TRÌNH PHÁT TRIỂN TƯƠNG LAI (FUTURE ROADMAP)
 > **Tài liệu**: Lưu trữ các tính năng nâng cao được dời lại từ Phase 1 & Phase 2 nhằm giữ cho lõi gửi–nhận của dự án luôn tinh gọn, nhẹ và không phát sinh lỗi.  
 > **Địa chỉ**: `docs/ROADMAP.md`
-> **Phiên bản**: v3.6.0 (27/09/2026) — Tên dự án + slug không dấu & gọn header Biên dịch (nhãn hiện tên sách, `PUT .../info` đổi slug theo tên, khối info 2 dòng; hồ sơ review `docs/30_*`, `docs/31_*`, `docs/32_*`); backlog chuẩn ở `docs/BACKLOG.md`; style guide `docs/23_UI_STYLE_GUIDE.md`.
+> **Phiên bản**: v3.7.0 (02/10/2026) — an toàn gửi–nhận (run guard, dirty guard, đối chiếu đĩa), textarea + tìm kiếm highlight, dọn sidebar/#v-tools, icon mới; giữ tabs Nguồn/Kết quả; backlog chuẩn ở `docs/BACKLOG.md`.
 
 ---
 
@@ -12,7 +12,7 @@
 - [ ] **ĐANG THI CÔNG: Cải tạo trực tiếp WebUI (`docs/32_*` v3.2, cập nhật 02/10)**: branch `refactor/webui-unified-workspace`, suites xanh (265 pytest + 42 node). Đã xong: helper thuần + SSE (single-source classic qua `tests/classic_loader.mjs`), `<textarea>`, run guard + dirty guard + `AbortController`, đối chiếu đĩa khi mất sự kiện terminal (`reconcileAfterRun`, không thêm API), layout 50/50 + full-view + responsive, refresh giữ project, `goWS` qua `showView()`. Giữ nguyên theo quyết định người dùng: tabs Nguồn/Kết quả, batch rename, trang `#v-tools`, nút sidebar "Biên dịch". Hoãn: highlight toàn văn tìm kiếm, checklist browser tay, full-ESM. Đã chính thức chọn `32_*`, hủy bỏ `31_*` và đánh dấu superseded `27_*`.
 - [ ] **Nợ test tay v3.6.0**: đổi tên sách → slug đổi thật trên trình duyệt (F5 sau rename, đổi project giữa chừng với pane bẩn, tạo trùng tên → `…_2`, project slug Unicode cũ vẫn mở được); header Biên dịch với tên sách/file dài (ellipsis, wrap, không tràn).
 - [ ] **Test tay trên trình duyệt thật — checklist B1→B9** (`docs/28_*` §B): auto-save + gửi 1 file, nút Dịch lại, phím tắt Cmd/Ctrl+Enter/S/F/Esc + badge filter-model, selection dùng chung Biên dịch ↔ Công cụ, tìm/lọc hồi quy, nav 1-project (vùng từng crash boot — soi kỹ), dịch nhiều chunk + merge + cancel, cấu hình/provider/upload, tab Nhật ký, tab Tài liệu.
-- [ ] **Dọn `#v-tools` — gộp trong Bước 4 của `docs/32_*`**: xóa `<section id="v-tools">`, sidebar `data-v="tools"`, `_toolList` / `loadToolFiles` / `loadToolPanel` trong `web/js/tools.js` + `web/js/init.js`; viết lại test theo UI gộp.
+- [x] **Đã dọn `#v-tools` (02/10)**: xóa section, 2 nút sidebar, `web/js/tools.js`, hooks `init.js`/`projects.js`; viết lại test theo (không gộp UI, chỉ xóa trang legacy).
 - [x] ~~**Workbench biên tập & xử lý AI** (`docs/27_*`)~~: Đã bị thay thế (superseded) bởi `docs/30_*` và `docs/32_*` (hợp nhất vào Workspace, không làm trang riêng).
 - [ ] Rà soát toàn bảng 52 dòng endpoint trong `docs/04_PHASE_2_LEAN_WEBUI_AND_BEYOND.md` với `main.py` hiện tại (3 dòng `side=` của `DELETE .../files` / `POST .../rename` / `GET .../file` đã cập nhật ở 3.5.0; phần còn lại chưa đối chiếu 1:1).
 - [ ] Test tay còn nợ từ các phiên trước (nguồn: §14, §13, §12, §4 dưới đây + `docs/BACKLOG.md` P3): responsive nhiều độ phân giải (breakpoint 820px); vòng export→import và archive→restore trên file thật + project 50–100MB; mở `.epub` trong Sigil/Calibre; tab Nhật ký sau F5 + Copy + Xóa.

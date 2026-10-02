@@ -4,7 +4,7 @@ Mọi thay đổi đáng chú ý của dự án được ghi tại đây, theo
 [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/) và
 [Semantic Versioning](https://semver.org/lang/vi/).
 
-## [Unreleased] — Kế hoạch 32 v3.2: P0 run-guard + textarea (trên `refactor/webui-unified-workspace`)
+## [3.7.0] - 2026-10-02 — An toàn gửi–nhận + textarea + dọn legacy (kế hoạch 32, giữ tabs)
 
 > Hồ sơ: `docs/32_*` v3.2 (§1.1: 8 điểm P0 chặn Bước 1).
 
@@ -19,6 +19,7 @@ Mọi thay đổi đáng chú ý của dự án được ghi tại đây, theo
 - Batch: `AbortController` per-run, dừng giữa file khi hủy, báo đúng số file đã xong; merge không xóa editor khi stream.
 - CSS: hai editor 50/50 + responsive `<1180/<960px` (màn hẹp sidebar tự thu thành icon), nút full-view kết quả (`body.resfull` ẩn cả khối tập tin lẫn cột nguồn), `body.running [data-run-lock]` chỉ là lớp visual (guard thật là JS `rejectWhileRunning`).
 - Dialog Tìm kiếm bố cục lại theo hàng (phạm vi → từ khóa + nút Tìm kiếm → thay thế → options → điều hướng): nút `Tìm kiếm` cạnh ô từ khóa (tìm từ đầu), `Tìm lên`/`Tìm xuống`, `Thay thế`; danh sách vị trí `#fHits` (dòng + snippet, click nhảy tới) thay cho highlight toàn văn — rẻ, không overlay, không chạm editor.
+- 02/10: dialog modal chuyển thành panel fullwidth `#findPanel` trên nhật ký (toggle từ nút/Ctrl+F/Esc, hàng action 1 dòng, wrap màn hẹp); highlight toàn văn bằng lớp nền backdrop mirror (`.edwrap` + `.hlback`, `<mark>` tối đa 1000, chỉ bật khi tìm kiếm, ẩn khi gõ IME).
 
 ### Fixed
 - Tưởng lỗi nhưng đĩa đã lưu (02/10): server persist TRƯỚC emit `done`, client lỡ terminal là kết luận sai. Thêm đối chiếu `reconcileAfterRun` (1 GET file có sẵn, so buffer đủ chunk với đĩa): khớp → báo xong + nạp bản mới (kể cả vừa bấm Hủy cũng nói rõ "đã lưu trước đó"), khác → nút "Nạp lại kết quả", 404/lỗi → giữ nguyên báo lỗi. Không thêm API/endpoint/schema. Sửa luôn `reloadResult` dùng `_wsSrc` (bug `_wsDoc` ma, hàm đang chết).
@@ -35,11 +36,13 @@ Mọi thay đổi đáng chú ý của dự án được ghi tại đây, theo
 - Điểm mạnh mới được giữ lại (vô hình với thao tác cũ): run guard + `AbortController` + dirty guard `askDirty` + buffer không xóa editor + `readSSE` giữ payload + textarea + fix refresh + full-view kết quả 50/50 + paste giữ undo.
 - Logic thuần `pairDocuments`/`selectedSources` sống trong `web/js/batch.js` (single-source, test qua `tests/classic_loader.mjs`), chưa đấu vào UI tabs.
 
-### Changed (Bước 4 một phần — navigation, 29/09)
+### Changed (Bước 4 — navigation + gỡ legacy, hoàn tất 02/10 theo duyệt)
 - Paste plain-text giữ undo (`setRangeText`, `execCommand` chỉ fallback).
 - Gộp song trùng classic/ESM về một nguồn: xóa `web/js/pure/`, `app.js`/`batch.js` là nguồn duy nhất, test nạp trực tiếp qua `tests/classic_loader.mjs`.
 - `goWS()` vào workspace qua `showView()` thay vì giả lập click sidebar.
-- Chưa gỡ nút sidebar "Biên dịch" và chưa gỡ trang `#v-tools`/`tools.js` (chờ duyệt vì là xóa tính năng).
+- 02/10: gỡ nút sidebar "Biên dịch" (vào workspace từ card Dự án) và gỡ trang `#v-tools` + `web/js/tools.js` (công cụ file ở cột Tập tin giữ nguyên); test boot/hygiene viết lại theo.
+- 02/10: màn hẹp sidebar thành drawer (nút 3 gạch `#navFab`); xóa CSS chết `#v-tools`; icon mới cho EPUB/merge/wrap/preview theo ảnh duyệt.
+- 02/10: nút icon borderless (bỏ viền/hộp, icon 16→20px, hover đủ báo clickable); EPUB icon 100% không viền 28px.
 
 ## [3.6.0] - 2026-09-27 — Tên dự án + slug không dấu & gọn header Biên dịch
 

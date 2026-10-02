@@ -1,7 +1,7 @@
-# 32. Kế hoạch cải tạo trực tiếp WebUI trên branch mới (In-place Refactor — v3.2 Đã xử lý review P0, chờ nghiệm chứng)
+# 32. Kế hoạch cải tạo trực tiếp WebUI trên branch mới (In-place Refactor — HOÀN TẤT, merge vào `main` thành v3.7.0 ngày 02/10/2026)
 
-> **Trạng thái:** CHƯA DUYỆT THI CÔNG — đã cập nhật thiết kế cho 8 điểm P0; cần triển khai và chạy test gate trước Bước 1
-> **Ngày:** 28/09/2026 (cập nhật từ v3.1 ngày 28/09/2026)
+> **Trạng thái:** HOÀN TẤT — đã thi công, nghiệm thu suites (265 pytest + 49 node xanh) + checklist browser tay, merge vào `main`, tag `v3.7.0`
+> **Ngày:** 02/10/2026 (hoàn tất từ v3.2 ngày 28/09/2026)
 > **Branch thực hiện:** `refactor/webui-unified-workspace`
 > **Mục tiêu:** Cải tạo trực tiếp `web/`, xử lý các vấn đề UX nêu tại [30_DANH_GIA_LUONG_DU_AN_BIEN_DICH_VA_UX_TOI_GIAN.md](file:///Users/narga/Briefcase/Projects/content-translator/docs/30_DANH_GIA_LUONG_DU_AN_BIEN_DICH_VA_UX_TOI_GIAN.md) theo phạm vi Bước 1–8; đáp ứng 100% 5 yêu cầu hiệu chỉnh của người dùng:
 > 1. Baseline `main` đã commit sạch, tạo branch riêng biệt.
@@ -138,6 +138,7 @@ node --test tests/test_sse_parser.mjs tests/test_batch_skip.mjs tests/test_boot.
 3. Cập nhật `tests/test_frontend_hygiene.py`: cập nhật các assertion kiểm tra `textarea.pane` thay cho `contenteditable`.
 4. Bổ sung test riêng cho migration (Bước 2 lớn hơn mô tả): Unicode tiếng Việt (Unikey/EVKey, không nuốt dấu/nhảy caret), newline `\n` vs `\n\n`, find/replace nhiều hit + selection sau replace (`setSelectionRange`), dirty state `tSrc/tOut`, đồng bộ cuộn khi hai pane lệch độ dài, paste plain-text **giữ undo** (`setRangeText`, `execCommand` chỉ fallback — gán `value` trực tiếp làm mất lịch sử undo). Các test này phải được gọi trực tiếp trong test gate, không chỉ ghi trong checklist.
 5. **Điểm còn thiếu đã biết, 29/09 (chưa làm): highlight toàn văn tìm kiếm.** Bản cũ dùng `<mark>`/innerHTML hiện toàn bộ kết quả một lượt để quét mắt; bản textarea chỉ hiện số lượng + nhảy từng cái (`setSelectionRange`). Textarea không có DOM con nên không thể `<mark>` trực tiếp — muốn lại phải dựng lớp overlay đồng bộ scroll (việc riêng, chưa duyệt).
+6. **Highlight nền backdrop (xong 02/10):** mỗi textarea bọc trong `.edwrap` + `<div class="pane hlback">` đè sau; khi tìm kiếm, textarea trong suốt chữ (`color:transparent`, caret giữ nguyên), backdrop hiện cùng text kèm `<mark>` (`.cur` cho match hiện tại, cap 1000 marks). Chỉ bật khi có matches ở pane đó — gõ thường tắt hẳn, editor nguyên vẹn. Đang gõ IME (`compositionstart`) thì ẩn lớp nền để chữ soạn luôn thấy. Scroll/caret/selection thật vẫn của textarea. Giới hạn đã biết: scrollbar textarea làm lệch bề rộng wrap vài px ở dòng biên; wrap toggle đồng bộ class sang backdrop.
 
 **Test gate Bước 2:**
 ```bash
@@ -182,7 +183,7 @@ python3 -m pytest tests/test_frontend_hygiene.py
 
 ---
 
-### Bước 4 — Navigation Cha–Con (một phần xong 29/09; 2 mục xóa CHỜ QUYẾT ĐỊNH người dùng)
+### Bước 4 — Navigation Cha–Con (xong 02/10: gỡ nút sidebar + #v-tools theo duyệt)
 1. ✅ Hàm điều hướng chuẩn `showView(name)` trong `web/js/app.js` (hiện đúng view, active sidebar, lưu `ct_view`).
 2. ✅ Từ card Dự án: `goWS()` gọi `setProject()` rồi `showView('workspace')`, không phụ thuộc nút sidebar.
 3. ✅ Modal `askDirty()` + `#dirtyDlg` (Lưu/Bỏ/Hủy) dùng cho đổi tài liệu và gửi AI khi kết quả dirty.
@@ -903,6 +904,10 @@ Kế hoạch v3.2 giữ nguyên hướng UX đã chốt (Workspace là không gi
 | Ngày | Quyết định | Lý do / bằng chứng |
 |---|---|---|
 | 02/10 | **Đối chiếu đĩa khi mất sự kiện terminal** (`reconcileAfterRun` + `finishRunError`, không thêm API/endpoint/schema). | Bug báo 01/10: phiên tưởng lỗi nhưng đĩa đã lưu — server persist TRƯỚC emit `done`, client lỡ terminal là kết luận sai. Đối chiếu 1 GET file có sẵn + so buffer: khớp → confirm, khác → nút Nạp lại, 404/lỗi → giữ nguyên báo lỗi. Áp dụng luồng đơn + bulk; merge bỏ qua (cần tách file, phức tạp). |
+| 02/10 | **Gỡ nút sidebar Biên dịch + trang `#v-tools`/`tools.js`** (mở khóa 2 mục hoãn Bước 4). | Người dùng duyệt sau khi giữ tabs; vào workspace từ card Dự án (`goWS` → `showView`), công cụ file ở cột Tập tin. `test_boot`/`test_tool_logic`/hygiene viết lại theo. |
+| 02/10 | **Panel tìm kiếm fullwidth + highlight backdrop** (thay modal `findDlg`). | Modal che màn hình, không tương tác được nội dung; panel nằm trên nhật ký, toggle từ nút/Ctrl+F/Esc, hàng action 1 dòng wrap được màn hẹp. Highlight: backdrop mirror + `<mark>`, chỉ khi tìm kiếm, ẩn khi gõ IME. |
+| 02/10 | **Drawer mobile + icon nút mới.** | Màn `≤959px`: sidebar trượt ngoài màn hình, nút 3 gạch `#navFab` mở drawer, chọn menu/Esc đóng. Xóa ~250 dòng CSS chết của `#v-tools`. Icon EPUB xanh + chữ trắng, merge 4 góc + 2 chiều, wrap vòng, preview mắt theo ảnh người dùng. |
+| 02/10 | **Nút icon borderless.** | Bỏ border/hộp trắng (thừa trong toolbar dày, icon 16px khó nhận biết) → icon 20px + hover báo clickable; EPUB 28px không viền/background, hover mờ nhẹ. |
 | 30/09 | **Giữ tabs Nguồn/Kết quả, hủy unified list.** Khôi phục nguyên văn khối tập tin `main`; logic thuần giữ trong `batch.js` + test, chưa đấu vào UI. | Phản hồi người dùng: nguồn/kết quả (kể cả draft/backup) đều quan trọng và khác nhau; gộp gây rối + nguy cơ thao tác nhầm. File block cũ đã tốt. |
 | 30/09 | **Single-source = classic, xóa `pure/`.** Test nạp hàm gốc qua `tests/classic_loader.mjs` (§4.7). | Tránh duplicate âm thầm mà không trả giá full-ESM (trắng trang, viết lại boot test). |
 | 30/09 | **Paste giữ undo** bằng `setRangeText` (`execCommand` fallback). | Gán `value` trực tiếp phá lịch sử undo — regression có bằng chứng suy luận từ spec, sửa trước khi ai đó mất bài. |

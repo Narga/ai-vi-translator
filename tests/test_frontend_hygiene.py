@@ -118,8 +118,8 @@ def test_workspace_toolbar_regroup():
     assert "openPreview" not in tools and "saveTl()" not in tools
     assert "wsRenameSel" not in tools and "wsDelSel" not in tools and "fltToggle" not in tools
     assert "copyTl()" not in tools and "wrapTog()" not in tools and "findDlg" not in tools
-    # header Kết quả: Wrap → Preview → Tìm kiếm → Diff → Copy → Save
-    order = ["wrapTog()", "openPreview('tOut'", "findDlg.showModal()",
+    # header Kết quả: Full-view → Wrap → Preview → Tìm kiếm → Diff → Copy → Save
+    order = ["btnFullRes", "wrapTog()", "openPreview('tOut'", "toggleFindPanel(true)",
              "openDiff()", "copyTl()", "saveRes()"]
     idx = [html.index(x) for x in order]
     assert idx == sorted(idx), "thứ tự nút header Kết quả sai"
@@ -149,42 +149,25 @@ def test_workspace_toolbar_regroup():
     assert "js/batch.js" in html  # helper skip dùng chung
 
 
-def test_tools_wiring_and_safety():
-    import re as _re
+def test_tools_page_removed():
+    # Bước 4: gỡ trang Công cụ legacy (công cụ file sống ở cột Tập tin workspace).
     html = INDEX_HTML.read_text(encoding="utf-8")
-    assert '<button data-v="tools">' in html and 'id="v-tools"' in html  # tab sidebar
-    assert 'id="wToolBtn"' not in html  # nút 🧰 trong Biên dịch đã gỡ (vòng 4: sidebar đủ đường vào)
+    assert '<button data-v="tools">' not in html and 'id="v-tools"' not in html
+    assert '<button data-v="workspace">' not in html  # vào workspace từ card Dự án
+    assert "js/tools.js" not in html
+    assert not (REPO / "web" / "js" / "tools.js").exists()
     for i in ("toolCols", "toolFilesWrap", "toolFileList", "toolTabSrc", "toolTabRes",
-              "toolSelAll", "toolSelCount", "toolTaskPanel",
-              "toolBody", "toolScope", "toolFiles", "toolResult", "toolLog", "plugList"):
-        assert f'id="{i}"' in html, f"thiếu #{i} trong HTML"
-    assert 'id="toolDlg"' not in html  # dialog đã gỡ, chuyển sang trang riêng
-    assert "js/tools.js" in html
-    s = _src("tools.js")
-    assert "function goTools" not in s and "loadToolFiles" in s and "toolTab" in s  # hàm chết theo nút đã gỡ
-    assert "openToolDlg" not in s and "showModal" not in s and "toolDlgClose" not in s
-    assert "renderToolField" in s and "toolLog" in s  # fields generic + log (§17.F2/F5)
-    assert "per_file" in s  # gọi 1 POST/file cho action nhiều-file (§17.F5)
-    assert "_gop" in s  # prefill tên file ghép (§17.F4.5)
-    css = open(REPO / "web" / "css" / "app.css").read()
-    assert "#toolCols{display:grid" in css  # 2 cột: file + tác vụ
-    assert "#toolBody{display:grid" in css  # khối plugin theo cột
-    assert "loadToolFiles()" in open(JS_DIR / "init.js").read()  # refresh khi đổi tab/project
+              "toolTaskPanel", "toolBody", "toolScope", "toolFiles", "toolLog"):
+        assert f'id="{i}"' not in html, f"còn sót #{i}"
+    init = open(JS_DIR / "init.js").read()
+    assert "loadToolFiles" not in init and "loadToolPanel" not in init
+    assert "data-v=\"workspace\"" not in init and "data-v=\"tools\"" not in init
+    assert "loadToolFiles" not in open(JS_DIR / "projects.js").read()
     app = _src("app.js")
     assert "tự tải lại sau ~4 giây" in app and "alert('Server" not in app  # restart 1 confirm
-    assert "renderScope" in s and "(gộp lại)" in s  # scope toggle (§17.F1)
-    assert "document.createElement" in s and ".textContent" in s
-    assert "Chọn file trước khi chạy tác vụ" in s  # chặn files rỗng generic theo meta
-    assert "requires_files" in s and "stale-guard" in s and "syncSideFields" in s
-    non_empty = [m for m in _re.findall(r"\.innerHTML\s*=\s*([^;]+);", s)
-                 if m.strip() not in ("''", '""')]
-    assert not non_empty, f"tools.js gán innerHTML không rỗng: {non_empty}"
-    assert "window.open" not in s and "_blank" not in s  # không tab mới
-    assert "loadPluginToggles" not in s  # đã chuyển sang settings.js (Card E Cài đặt)
     st = _src("settings.js")
     assert "function loadPluginToggles" in st  # Card E sống cùng trang Cài đặt
-    assert "disabled" in st and "broken" in st  # render cả nhóm tắt + nhóm lỗi import
-    assert "loadPluginToggles()" in open(JS_DIR / "init.js").read()
+    assert "loadPluginToggles()" in init
 
 
 def test_filetools_wiring_and_safety():
@@ -272,6 +255,30 @@ def test_sidebar_svg_no_color_emoji():
     assert not _re.search(color_emoji, _all_js())  # toast/tlog/text không emoji màu
 
 
+def test_mobile_drawer():    # Màn hẹp: sidebar thành drawer (nút 3 gạch), không choán màn hình.
+    html = INDEX_HTML.read_text(encoding="utf-8")
+    assert 'id="navFab"' in html and "navToggle()" in html
+    css = open(REPO / "web" / "css" / "app.css").read()
+    assert "#navFab{display:none" in css.replace(" ", "")  # desktop ẩn
+    assert "body.navopen #side" in css  # mở drawer
+    assert "translateX(-105%)" in css  # drawer trượt ngoài màn hình
+    assert "function navToggle" in _src("app.js")
+    assert "classList.remove('navopen')" in _src("app.js")  # Esc + chọn menu đóng drawer
+
+
+def test_icon_buttons_borderless():
+    # Nút icon: bỏ border/box, icon to để nhận biết; EPUB là icon 100% không viền.
+    html = INDEX_HTML.read_text(encoding="utf-8")
+    assert 'class="icon-btn icon-epub"' in html
+    css = open(REPO / "web" / "css" / "app.css").read()
+    import re as _re2
+    nospace = _re2.sub(r"\s+", "", css)
+    assert ".icon-btn{display:inline-flex" in nospace
+    assert "border:0" in nospace and "background:transparent" in nospace
+    assert ".icon-btnsvg{width:20px" in nospace  # icon 16px -> 20px
+    assert ".icon-btn.icon-epubsvg{width:28px" in nospace
+
+
 def test_prompt_open_on_select_with_dirty_check():
     html = INDEX_HTML.read_text(encoding="utf-8")
     assert 'id="prList"' in html and 'onclick="loadPrompt()"' not in html  # bỏ nút Mở thừa thao tác
@@ -314,24 +321,23 @@ def test_history_ids_and_safe_render():
 
 
 def test_shift_select_shared_helper():
-    batch, ws, tool = _src("batch.js"), _src("workspace.js"), _src("tools.js")
+    batch, ws = _src("batch.js"), _src("workspace.js")
     for fn in ("function selRange", "function fileListTog", "function fileListSync",
                "function fileListSelAll", "function renderFileRows",
                "function createFileList", "function toolPruneSel"):
         assert fn in batch  # logic file-list + factory sống trong batch.js
-    for s in (ws, tool):
-        assert "function selRange" not in s  # cấm copy khối sang 2 trang
-        assert "function renderFileRows" not in s
-        assert "function fileListTog" not in s
-        assert "function wsTog(" not in s and "function toolTog(" not in s  # toggle qua factory
-        assert "function wsSelAll(" not in s and "function toolSelAll(" not in s
-        assert "createFileList(" in s  # cả 2 dựng list từ factory chung
-    assert "const _sel" not in ws and "const _toolSel" not in tool  # 1 store trung tâm
-    assert "let _wsAnchor" not in ws and "let _toolAnchor" not in tool  # anchor vào factory
+    s = ws
+    assert "function selRange" not in s  # cấm copy khối sang workspace
+    assert "function renderFileRows" not in s
+    assert "function fileListTog" not in s
+    assert "function wsTog(" not in s  # toggle qua factory
+    assert "function wsSelAll(" not in s
+    assert "createFileList(" in s  # dựng list từ factory chung
+    assert "const _sel" not in ws  # 1 store trung tâm
+    assert "let _wsAnchor" not in ws  # anchor vào factory
     assert "function selEnsure" in _src("app.js")
     assert "function wsRow(" not in ws  # render chuỗi inline cũ đã xóa (wsRowClick ở lại)
     assert "_wsList.selAll()" in INDEX_HTML.read_text(encoding="utf-8")
-    assert "_toolList.selAll()" in INDEX_HTML.read_text(encoding="utf-8")
 
 
 def test_source_pane_is_full_editor():
@@ -367,7 +373,7 @@ def test_project_memory_and_dirty_guard():
     i = open(JS_DIR / "init.js").read()
     assert "setProject(sv" in i  # boot mở đúng project đang làm
     assert "function bootProject" in i  # retry khi server chưa lên sau restart
-    assert "toast('Chọn dự án đang làm trước.')" in i  # sidebar không project -> về tab Dự án
+    assert 'data-v="workspace"' not in i  # vào workspace từ card Dự án, không còn guard nút sidebar
     assert "beforeunload" in i and "_prOrig" in i  # F5/đóng/restart khi còn bẩn mới hỏi
     assert "_paneSaved" in _src("workspace.js")  # baseline pane Nguồn/Kết quả
 
@@ -413,4 +419,4 @@ def test_editor_download_and_rename_scope():
     assert "wsRenameOne(f,n,side)" in s and "CẢ CẶP" in s  # đổi 1 file: hỏi cả cặp hay 1 bên
     html = INDEX_HTML.read_text(encoding="utf-8")
     assert html.index("js/batch.js") < html.index("js/workspace.js")  # khối chung load trước
-    assert html.index("js/batch.js") < html.index("js/tools.js")
+    assert "js/tools.js" not in html  # trang Công cụ đã gỡ (Bước 4)

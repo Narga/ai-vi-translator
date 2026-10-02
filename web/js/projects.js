@@ -62,7 +62,7 @@ persistProj();
 Object.assign(_flt,{sortBy:'name',sortOrder:'asc',keyword:''});
 const kw=$('fltKw');if(kw)kw.value='';
 paintProjName();
-if(slug){listFiles();loadToolFiles();}
+if(slug){listFiles();}
 return true;}
 function goWS(eslug){const slug=decodeURIComponent(eslug);
 // setProject TRƯỚC, showView SAU (Bước 4): vào thẳng workspace, không phụ thuộc nút sidebar.

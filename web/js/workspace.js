@@ -44,7 +44,8 @@ try{dlg.showModal();}catch(e){resolve('cancel');}});}
 function setStatus(t){const el=$('wMsg');if(el&&t!==undefined)el.textContent=t;}
 // Accessor tương thích cả div[contenteditable] (cũ) và textarea (mới, Bước 2).
 function paneGet(id){const el=$(id);if(!el)return '';return('value'in el)?el.value:el.textContent;}
-function paneSet(id,v){const el=$(id);if(!el)return;if('value'in el)el.value=v;else el.textContent=v;}
+function paneSet(id,v){const el=$(id);if(!el)return;if('value'in el)el.value=v;else el.textContent=v;
+if(typeof hlClearAll==='function')hlClearAll();} // nội dung đổi từ ngoài → highlight cũ vô hiệu
 function wsProj(){return _curProj;} // nav 1-project: project hiện tại do setProject() giữ
 function wsDirty(){return sourceDirty()||resultDirty();}
 let _wsTab='sources';
@@ -94,7 +95,9 @@ return `Tập tin: ${name} | gồm có: ${c.toLocaleString()} ký tự | ${w.toL
 let _wsStats='';
 function updFileInfo(){$('wFileInfo').textContent=_wsStats||'Chưa chọn tập tin.';}
 function wrapTog(){const off=$('tSrc').classList.toggle('nowrap');$('tOut').classList.toggle('nowrap',off);
-try{localStorage.setItem('ct_wrap',off?'0':'1');}catch(e){}}
+const h1=$('tSrcHl'),h2=$('tOutHl');if(h1)h1.classList.toggle('nowrap',off);if(h2)h2.classList.toggle('nowrap',off);
+try{localStorage.setItem('ct_wrap',off?'0':'1');}catch(e){}
+if(typeof hlRender==='function'){hlRender('tSrc');hlRender('tOut');}}
 ['tSrc','tOut'].forEach(id=>$(id).addEventListener('paste',e=>{  // plain-text tại caret, GIỮ undo qua execCommand (setRangeText đã thử 30/09: Chrome không hoàn tác được)
 e.preventDefault();
 const text=(e.clipboardData||window.clipboardData).getData('text/plain');

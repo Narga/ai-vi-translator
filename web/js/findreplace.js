@@ -1,7 +1,13 @@
 // --- Tìm/thay thế cho textarea (Bước 2): regex, hoa/thường, cả từ, $1 backref ---
-// Không dùng <mark>/innerHTML trên pane (textarea không có DOM con).
-// Highlight = selection thật qua setSelectionRange + focus.
+// Highlight toàn văn = lớp nền backdrop mirror sau textarea trong suốt (chỉ bật khi
+// đang tìm); selection hiện tại vẫn là setSelectionRange thật. Panel tìm kiếm là khối
+// fullwidth trên nhật ký (toggleFindPanel), không phải modal.
 let _fMatches=[],_fIdx=-1;
+function toggleFindPanel(show){const p=$('findPanel');if(!p)return false;
+const on=typeof show==='boolean'?show:p.style.display==='none';
+p.style.display=on?'block':'none';
+if(on){const f=$('fFind');if(f)f.focus();}
+return on;}
 function fPane(){return $($('fTarget').value==='tSrc'?'tSrc':'tOut');}
 function fPaneText(pane){return ('value' in pane)?pane.value:pane.textContent;}
 function fMsg(t){$('fMsg').textContent=t;}
@@ -19,7 +25,7 @@ _fMatches=[...text.matchAll(re)].filter(m=>m[0].length>0).map(m=>({index:m.index
 if(_fIdx>=_fMatches.length)_fIdx=_fMatches.length-1;
 if(cur>=0&&_fMatches[cur])fSelect(pane,_fMatches[cur].index,_fMatches[cur].len);
 fMsg(_fMatches.length?`${_fMatches.length} kết quả — ${cur+1}/${_fMatches.length}`:'Không thấy.');
-fHitsRender();
+fHitsRender();hlRender($('fTarget').value);
 return true;}
 // Tìm kiếm từ đầu (nút cạnh ô từ khóa): xả kết quả cũ rồi tìm cái đầu tiên.
 function fSearch(){_fMatches=[];_fIdx=-1;fNext(1);}
@@ -42,7 +48,8 @@ function fHitsClear(){const box=$('fHits');if(box)box.innerHTML='';}
 function fNext(dir){if(!_fMatches.length){if(!fPaint(0))return;if(!_fMatches.length)return;}
 _fIdx=(_fIdx<0?0:(_fIdx+dir+_fMatches.length)%_fMatches.length);
 const pane=fPane(),m=_fMatches[_fIdx];if(m)fSelect(pane,m.index,m.len);
-fMsg(`${_fMatches.length} kết quả — ${_fIdx+1}/${_fMatches.length}`);}
+fMsg(`${_fMatches.length} kết quả — ${_fIdx+1}/${_fMatches.length}`);
+hlRender($('fTarget').value);}
 function fReplace(){const pane=fPane();if(!fPaint(Math.max(_fIdx,0)))return;
 if(!_fMatches.length||_fIdx<0)return;
 const m=_fMatches[_fIdx],text=fPaneText(pane),single=new RegExp(fBuild().source,fBuild().flags.replace('g',''));
@@ -56,7 +63,7 @@ const pane=fPane(),re=fBuild();if(!re)return;
 const text=fPaneText(pane),ms=[...text.matchAll(re)].filter(m=>m[0].length>0);
 const next=text.replace(re,$('fRepl').value);
 if('value' in pane)pane.value=next;else pane.textContent=next;
-_fMatches=[];_fIdx=-1;fHitsClear();fMsg(`Đã thay ${ms.length} chỗ.`);}
+_fMatches=[];_fIdx=-1;fHitsClear();hlClearAll();fMsg(`Đã thay ${ms.length} chỗ.`);}
 async function fReplaceAllScope(){const scope=$('fScope').value,p=wsProj();
 if(!p){fMsg('Chọn dự án trước.');return;}
 const d=await fetch(`/api/projects/${encodeURIComponent(p)}/files`).then(J);
@@ -68,7 +75,24 @@ regex:$('fRegex').checked,case:$('fCase').checked,word:$('fWord').checked})}).th
 fMsg(`Đã thay ${r.total} chỗ trong ${Object.keys(r.files).length} file.`);
 if(_wsSrc)wsOpen(encodeURIComponent(_wsSrc));listFiles();}
 catch(e){fMsg(e.message);}}
-['tSrc','tOut'].forEach(id=>$(id).addEventListener('input',()=>{if($('fTarget').value===id&&_fMatches.length){_fMatches=[];_fIdx=-1;fHitsClear();}}));
-['fTarget','fScope','fFind'].forEach(id=>$(id).addEventListener('input',()=>{_fMatches=[];_fIdx=-1;fHitsClear();}));
-$('fTarget').addEventListener('change',()=>{_fMatches=[];_fIdx=-1;fHitsClear();});
-$('fScope').addEventListener('change',()=>{_fMatches=[];_fIdx=-1;fHitsClear();});
+['tSrc','tOut'].forEach(id=>$(id).addEventListener('input',()=>{if($('fTarget').value===id&&_fMatches.length){_fMatches=[];_fIdx=-1;fHitsClear();}hlClear(id);}));
+['fTarget','fScope','fFind'].forEach(id=>$(id).addEventListener('input',()=>{_fMatches=[];_fIdx=-1;fHitsClear();hlClearAll();}));
+$('fTarget').addEventListener('change',()=>{_fMatches=[];_fIdx=-1;fHitsClear();hlClearAll();});
+$('fScope').addEventListener('change',()=>{_fMatches=[];_fIdx=-1;fHitsClear();hlClearAll();});
+// --- Highlight nền backdrop: mirror text + <mark> sau textarea trong suốt.
+// Chỉ bật khi đang tìm pane này (có matches); gõ thường thì tắt hẳn để editor
+// giữ nguyên 100% hành vi/giao diện. Đang gõ IME thì ẩn lớp nền.
+function hlRender(id){const el=$(id),b=$(id+'Hl');if(!el||!b)return;
+if($('fTarget').value!==id||!_fMatches.length){el.classList.remove('hlon');b.innerHTML='';return;}
+const text=fPaneText(el);let html='',last=0;
+_fMatches.slice(0,1000).forEach((m,i)=>{html+=esc(text.slice(last,m.index))+`<mark${i===_fIdx?' class="cur"':''}>${esc(m.text)}</mark>`;last=m.index+m.len;});
+html+=esc(text.slice(last));b.innerHTML=html;
+el.classList.add('hlon');hlSync(id);}
+function hlSync(id){const el=$(id),b=$(id+'Hl');if(el&&b){b.scrollTop=el.scrollTop;b.scrollLeft=el.scrollLeft||0;}}
+function hlClear(id){const el=id&&$(id),b=el&&$(el.id+'Hl');
+if(el)el.classList.remove('hlon');if(b)b.innerHTML='';}
+function hlClearAll(){hlClear('tSrc');hlClear('tOut');}
+['tSrc','tOut'].forEach(id=>{const el=$(id);if(!el)return;
+el.addEventListener('scroll',()=>hlSync(id));
+el.addEventListener('compositionstart',()=>{el.classList.add('composing');const b=$(id+'Hl');if(b)b.classList.add('composing');});
+el.addEventListener('compositionend',()=>{el.classList.remove('composing');const b=$(id+'Hl');if(b)b.classList.remove('composing');hlRender(id);});});
