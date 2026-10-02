@@ -4,7 +4,7 @@
 async function openPreview(paneId, label) {
     const pane = $(paneId);
     if (!pane) return;
-    const text = pane.textContent || '';
+    const text = ('value' in pane ? pane.value : pane.textContent) || '';
     if (!text.trim()) { toast('Không có nội dung để preview', true); return; }
     const fname = (typeof _wsSrc !== 'undefined' && _wsSrc) ? _wsSrc
         : (typeof _wsRes !== 'undefined' && _wsRes) ? _wsRes : '';

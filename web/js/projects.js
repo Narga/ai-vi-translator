@@ -42,7 +42,7 @@ $('prProj').innerHTML=_opts;
 if([...$('prProj').options].some(o=>o.value===_curP))$('prProj').value=_curP;
 _projTitles={};d.projects.forEach(p=>{_projTitles[p.slug]=p.title||p.slug;});
 validCurProj(d.projects); // rename/xóa giữa chừng: dọn neo stale, cập nhật nhãn
-paintProjName();persistProj();}
+paintProjName();if(_curProj)persistProj();} // boot: không ghi đè ct_proj đã lưu bằng rỗng trước khi bootProject() kịp đọc
 // Chủ sở hữu project hiện tại (nav 1-project: không đa nhiệm, vào qua card Dự án;
 // chuyển project khác = bấm sidebar Dự Án — không còn nút "Đổi dự án" ở Biên dịch)
 let _curProj='';
@@ -65,9 +65,8 @@ paintProjName();
 if(slug){listFiles();loadToolFiles();}
 return true;}
 function goWS(eslug){const slug=decodeURIComponent(eslug);
-// setProject TRƯỚC, bấm tab SAU: guard ở sidebar chỉ cho qua khi _curProj đã có,
-// bấm tab trước làm guard nổ toast oan + bật ngược về tab Dự án.
-if(setProject(slug))document.querySelector('[data-v=workspace]').click();}
+// setProject TRƯỚC, showView SAU (Bước 4): vào thẳng workspace, không phụ thuộc nút sidebar.
+if(setProject(slug))showView('workspace');}
 function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
 async function delProject(eslug){const slug=decodeURIComponent(eslug);
 if(!confirm('Xóa toàn bộ dự án '+slug+'?'))return;

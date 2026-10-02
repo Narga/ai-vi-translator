@@ -36,6 +36,6 @@ $('wFileInput').onchange=()=>wsUpload($('wFileInput').files);
 try{if(localStorage.getItem('ct_view')==='docs'&&typeof loadDocList==='function')loadDocList();}catch(e){}
 // F5/restart/đóng tab khi còn edit chưa lưu (pane Nguồn/Kết quả, prompt): hỏi giữ lại, chỉ hỏi khi thật sự bẩn
 window.addEventListener('beforeunload',e=>{
-const dirtyPane=id=>typeof _paneSaved!=='undefined'&&_paneSaved[id]!==undefined&&$(id)&&$(id).textContent!==_paneSaved[id];
+const dirtyPane=id=>typeof _paneSaved!=='undefined'&&_paneSaved[id]!==undefined&&$(id)&&((('value'in $(id))?$(id).value:$(id).textContent)!==_paneSaved[id]);
 const dirtyPr=typeof _prOrig!=='undefined'&&_prOrig!==null&&$('prBody')&&$('prBody').value!==_prOrig;
 if(dirtyPane('tSrc')||dirtyPane('tOut')||dirtyPr){e.preventDefault();e.returnValue='';}});

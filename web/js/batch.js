@@ -5,6 +5,30 @@ function batchOnFileError(skipErr, cancelled) {
     return (skipErr && !cancelled) ? 'skip' : 'stop';
 }
 
+// --- Document list thuần (single-source: bản này chạy trực tiếp; test nạp qua classic_loader.mjs) ---
+function pairDocuments(sources, results){
+const srcSet=new Set(sources||[]),resSet=new Set(results||[]);
+const allNames=Array.from(new Set([...srcSet,...resSet])).sort((a,b)=>
+a.localeCompare(b,undefined,{numeric:true,sensitivity:'base'}));
+return allNames.map(name=>{const hasSource=srcSet.has(name),hasResult=resSet.has(name);
+let status='both';
+if(hasSource&&!hasResult)status='source_only';
+else if(!hasSource&&hasResult)status='result_only';
+return{name,hasSource,hasResult,status};});}
+function filterDocuments(pairs, query, filterMode){
+if(!pairs)return[];
+let list=pairs;
+if(query&&query.trim()){const q=query.trim().toLowerCase();
+list=list.filter(p=>p.name.toLowerCase().includes(q));}
+if(filterMode==='translated')list=list.filter(p=>p.hasResult);
+else if(filterMode==='untranslated')list=list.filter(p=>p.hasSource&&!p.hasResult);
+return list;}
+function selectedSources(pairs, selSet){
+if(!pairs||!selSet)return[];
+return pairs.filter(p=>selSet.has(p.name)&&p.hasSource).map(p=>p.name);}
+function selectedResults(pairs, selSet){
+if(!pairs||!selSet)return[];
+return pairs.filter(p=>selSet.has(p.name)&&p.hasResult).map(p=>p.name);}
 // --- Shift-click chọn dãy file (hàm thuần duy nhất, dùng chung mọi file-list) ---
 // names: thứ tự đang hiển thị; anchor: điểm neo click trước; clicked: file vừa click.
 // Trả dãy [anchor..clicked] (bao gồm 2 đầu); neo/click lạ → chỉ [clicked].

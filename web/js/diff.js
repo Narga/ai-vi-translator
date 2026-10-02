@@ -5,8 +5,8 @@ let _diffRows = null; // [{t:'='|'-'|'+', a:num|null, b:num|null, text}]
 let _diffMode = 'side';
 
 async function openDiff() {
-    const a = $('tSrc') ? $('tSrc').textContent : '';
-    const b = $('tOut') ? $('tOut').textContent : '';
+    const a = $('tSrc') ? ($('tSrc').value ?? $('tSrc').textContent) : '';
+    const b = $('tOut') ? ($('tOut').value ?? $('tOut').textContent) : '';
     if (!a.trim() && !b.trim()) { toast('Cả hai editor đều trống.', true); return; }
     if (a.length + b.length > 500 * 1024) { toast('Nội dung quá lớn (>500KB), không so sánh.', true); return; }
     try {

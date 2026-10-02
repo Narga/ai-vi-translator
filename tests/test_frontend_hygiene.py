@@ -17,7 +17,7 @@ VENDOR_HASHES = {
 }
 
 # ID do JS tự tạo lúc chạy (không có trong HTML tĩnh) — allowlist kín, thêm mới phải ghi lý do
-DYNAMIC_IDS = {"toast"}
+DYNAMIC_IDS = {"toast", "wReloadBtn"}  # wReloadBtn: nút "Nạp lại kết quả" do showReloadButton() tạo sau khi đối chiếu đĩa
 
 
 def _all_js():
@@ -76,7 +76,7 @@ def test_preview_wiring():
 
 def test_preview_safety():
     s = _src("preview.js")
-    assert ".textContent" in s and ".value" not in s  # pane là div, đọc textContent
+    assert ".value" in s  # pane là textarea, đọc .value (fallback textContent cho tương thích)
     assert "DOMPurify.sanitize(marked.parse(" in s  # markdown qua sanitize
     assert 'sandbox' in s and "allow-" not in s  # iframe câm, không allow-*
     assert 'referrerpolicy' in s
@@ -336,15 +336,18 @@ def test_shift_select_shared_helper():
 
 def test_source_pane_is_full_editor():
     html = INDEX_HTML.read_text(encoding="utf-8")
-    assert 'id="tSrc" contenteditable="true"' in html  # nguồn sửa như editor thường
+    assert '<textarea class="pane" id="tSrc"' in html  # nguồn là textarea editor
+    assert '<textarea class="pane" id="tOut"' in html  # kết quả là textarea editor
+    assert 'contenteditable="true"' not in html  # Bước 2: bỏ contenteditable
     assert "copySrc()" in html  # nút copy nguồn cạnh preview/save
     ws = _src("workspace.js")
     assert "function copySrc()" in ws
-    assert "['tSrc','tOut'].forEach(id=>$(id).addEventListener('paste'" in ws  # chặn rich-text cả 2 pane
+    assert "getElementById('tSrc')" in html or 'placeholder="Nội dung nguồn' in html
     fr = _src("findreplace.js")
-    assert "['tSrc','tOut'].forEach(id=>$(id).addEventListener('input'" in fr  # gõ là xả highlight cũ
+    assert "setSelectionRange" in fr  # textarea: selection thật, không <mark>/innerHTML
+    assert "pane.innerHTML=html" not in fr
     css = open(REPO / "web" / "css" / "app.css").read()
-    assert "#tSrc[contenteditable=true]:focus" in css  # focus ring như pane kết quả
+    assert "textarea.pane" in css
 
 
 def test_project_memory_and_dirty_guard():
@@ -379,6 +382,23 @@ def test_delete_scope_dialog():
     s = _src("workspace.js")
     assert "function wsDelGo" in s and "&side=${side}" in s  # side-only qua query
     assert "delScope" in s and "cả cặp cùng tên nếu có" not in s  # hết confirm 1 câu chung chung
+
+
+def test_file_list_tabs_restored():
+    # Khôi phục khối tập tin cũ: 2 tab Nguồn/Kết quả, một list, checkbox luôn hiện.
+    html = INDEX_HTML.read_text(encoding="utf-8")
+    assert 'id="wTabsRow"' in html and 'id="wTabSrc"' in html and 'id="wTabRes"' in html
+    assert 'id="wFileList"' in html
+    assert "wsTab('sources')" in html
+    assert 'id="rnDlg"' in html and 'id="rnGo"' in html  # batch rename đầy đủ như cũ
+    for gone in ("wBatchToggleBtn", "wBatchRow", "wSrcList", "wResList",
+                 "mergeSide", "splitSide", "convertSide"):
+        assert gone not in html, f"còn sót UI unified: {gone}"
+    s = _src("workspace.js")
+    assert "let _wsTab='sources'" in s and "function wsTab(t)" in s
+    assert "function rnOpen" in s and "function rnExec" in s
+    for gone in ("isBatchMode", "actionFiles", "wsSelSources", "_docList", "toggleBatchMode"):
+        assert gone not in s, f"còn sót logic unified: {gone}"
 
 
 def test_editor_download_and_rename_scope():

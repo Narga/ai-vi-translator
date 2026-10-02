@@ -38,19 +38,21 @@
   chống đổi model lặng lẽ). Nhớ config per-project, `sendInfo` 3 dòng, layout
   sticky-toolbar, dark mode: để backlog khi UI hết rối.
 
-## ĐANG THI CÔNG — CẢI TẠO TRỰC TIẾP WEBUI: UNIFIED WORKSPACE (`docs/32_*` v3.0)
+## ĐANG THI CÔNG — CẢI TẠO TRỰC TIẾP WEBUI (`docs/32_*` v3.2, cập nhật 01/10/2026)
 
 > Triển khai trên branch `refactor/webui-unified-workspace`. Đã duyệt theo `docs/30_*` & `docs/32_*` (thay thế `docs/27_*`, loại bỏ `docs/31_*`).
 > Nghiệm thu bằng 10 tiêu chí UX của `docs/30_*` và 8 test gate kỹ thuật.
+> Suite hiện tại: 265 pytest + 42 node xanh.
 
-- [ ] **Bước 0**: Khóa baseline `main`, tạo branch, cập nhật docs (`27_*`, `04_*`, `BACKLOG`, `ROADMAP`).
-- [ ] **Bước 1**: Nền tảng helper thuần & SSE stream (`parseSSEChunk`, `readSSEStream`, `saveSide`, `renderTranslateProgress`) + unit test Node.js thuần không phụ thuộc DOM stub giòn.
-- [ ] **Bước 2**: Chuyển đổi `<textarea class="pane">` thay `contenteditable` (loại bỏ `execCommand`, chuẩn hóa `.value`, sửa `findreplace.js` dùng `setSelectionRange`).
-- [ ] **Bước 3**: Đồng bộ Document List (`pairDocuments`, `filterDocuments`), ẩn hoàn toàn checkbox ngoài batch mode qua CSS `#wFilesWrap:not(.batch-mode) .wSel { display: none !important; }`. Click dòng nạp thẳng tài liệu.
-- [ ] **Bước 4**: Navigation cha–con (`showView('workspace')` từ card Dự án, bỏ nút "Biên dịch" ngang hàng và dọn `#v-tools`).
-- [ ] **Bước 5**: Thắt chặt an toàn tiến trình (`_runActive` synchronous lock trước `await`, snapshot `runProject`/`runFile`, cờ `_cancelRequested` chống rò rỉ batch).
-- [ ] **Bước 6**: Dialog & tiện ích theo context (chuyển `_wsTab` sang radio `side` tường minh, các tiện ích chạy theo tài liệu đang chọn).
-- [ ] **Bước 7**: Tối ưu layout 38/62, editor pane và responsive breakpoint `@media (max-width: 820px)`.
+- [x] **Bước 0**: Khóa baseline `main`, tạo branch, cập nhật docs (`27_*`, `04_*`, `BACKLOG`, `ROADMAP`).
+- [x] **Bước 1**: Helper thuần & SSE stream (`parseSSEChunk`, `readSSE`, `saveSide`, `renderTranslateProgress`) + unit test Node.js nạp trực tiếp từ file classic qua `tests/classic_loader.mjs` (single-source, không VM/DOM stub, không tách `pure/`, không `type=module`).
+- [x] **Bước 2**: `<textarea class="pane">` thay `contenteditable` (chuẩn hóa `.value`, `findreplace.js` dùng `setSelectionRange`; paste giữ `execCommand('insertText')` để giữ undo — `setRangeText` đã thử, Chrome không hoàn tác).
+- [ ] **Bước 3**: ~~Đồng bộ Document List, ẩn checkbox ngoài batch mode~~ → **REVERT 29/09 theo phản hồi người dùng**: giữ nguyên tabs Nguồn/Kết quả (`_wsTab`), xóa/đổi tên riêng từng bên, cùng tên hỏi cả cặp. Logic thuần giữ trong `batch.js` + tests, chưa đấu vào UI.
+- [x] **Bước 4 (một phần)**: `goWS()` vào workspace qua `showView()`, dialog dirty 3 lựa chọn `#dirtyDlg`. ⏸️ Hoãn: gỡ nút sidebar "Biên dịch", gỡ `#v-tools`/`tools.js` (xóa tính năng — chờ duyệt).
+- [x] **Bước 5**: An toàn tiến trình (`_runState` idle→preparing→running→cancelling, khóa trước `await`, snapshot project/file, buffer không xóa editor, `AbortController`, phân biệt cancel/lỗi, `readSSE` giữ payload, `progPaint` hoist module-scope, server emit-quiet chống traceback khi client ngắt).
+- [x] **Bước 6 (một phần)**: Batch tuần tự + dừng/hủy đúng số file. ⏸️ Vô hiệu theo quyết định giữ tabs: rename đơn-lẻ, radio `side` trong dialog (đã revert cùng Bước 3).
+- [x] **Bước 7**: Hai editor 50/50 + nút full-view `#btnFullRes` (`body.resfull`), responsive `≤959px` (sidebar tự thu icon) và `@media (max-width: 820px)`, sync-scroll theo tỷ lệ.
+- [ ] **Bước 8**: Suites tự động xanh; checklist browser thủ công (§Bước 8 mục 1–9 trong `32_*`) — user đã xác nhận IME tốt; còn lại chờ chạy tay (dịch AI thật, EPUB Calibre/Sigil, F5 giữa phiên).
 
 ## P3 — Chỉ làm khi cần (hoãn dài hạn)
 

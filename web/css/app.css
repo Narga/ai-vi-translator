@@ -652,15 +652,33 @@ textarea { width: 100%; }
 }
 #tSrc { background: #fafbfc; }
 #tOut { background: #ffffff; }
-#tOut[contenteditable=true], #tSrc[contenteditable=true] {
-  background: #ffffff;
-}
-#tOut[contenteditable=true]:focus, #tSrc[contenteditable=true]:focus {
+textarea.pane { resize: none; font-family: inherit; }
+#tOut:focus, #tSrc:focus {
   outline: none;
   border-color: var(--primary);
   box-shadow: 0 0 0 1px var(--primary);
 }
 .pane.nowrap { white-space: pre; }
+/* --- Unified workspace (Bước 3/7): batch hide, editor 50/50, running lock --- */
+#editorCols { display: flex; gap: 12px; flex: 1; min-width: 0; min-height: 0; }
+/* Hai pane bằng nhau để số dòng wrap khớp nhau, cuộn đồng bộ không lệch. */
+#colSrc, #colRes { flex: 1 1 0; min-width: 0; }
+/* Full-view kết quả: ẩn cả khối tập tin lẫn cột nguồn (kể cả các nút của chúng). */
+body.resfull #wFilesWrap, body.resfull #colSrc { display: none !important; }
+#btnFullRes.pri { background: var(--bg-hover); color: var(--accent); }
+body.running [data-run-lock] { pointer-events: none !important; opacity: 0.5 !important; }
+@media (max-width: 1179px) { #wFilesWrap { width: 200px; } }
+@media (max-width: 959px) {
+  #wsCols { flex-direction: column; height: auto; }
+  #editorCols { flex-direction: column; }
+  #wFilesWrap { width: 100%; }
+  /* Màn hẹp: sidebar tự thu thành icon (như .mini), khỏi choán màn hình */
+  #side { width: 64px; }
+  #side .lbl { display: none; }
+  #side button { padding: 8px 0; }
+  #sideFoot { padding: 12px 6px; }
+  #sideFoot button { padding: 8px 0; }
+}
 #wSrcName, #wOutName {
   color: var(--text-main);
   font-weight: 600;

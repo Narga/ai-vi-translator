@@ -150,17 +150,26 @@
 <p id="wBulkMsg"></p>
 </div>
 </div>
-<div class="edcol">
+<div id="editorCols">
+<div class="edcol" id="colSrc">
 <div class="hrow"><h4 id="wSrcName">Nguồn</h4>
-<span class="acts"><button class="icon-btn" onclick="openPreview('tSrc','Nguồn')" title="Xem trước nguồn (Markdown/HTML)"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M1 8s2.5-4.5 7-4.5S15 8 15 8s-2.5 4.5-7 4.5S1 8 1 8z"/><circle cx="8" cy="8" r="2"/></svg></button><button class="icon-btn" onclick="copySrc()" title="Sao chép toàn bộ nội dung nguồn vào clipboard"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="6" y="6" width="7" height="7" rx="1"/><path d="M10 6V3H3v7h3"/></svg></button><button class="icon-btn" onclick="dlSrc()" title="Tải nội dung nguồn đang hiển thị về máy (.txt)"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 2v8M5 7l3 3 3-3M3 12v2h10v-2"/></svg></button><button class="icon-btn" onclick="saveSrc()" title="Lưu nội dung editor nguồn vào sources/ (ghi đè chủ đích)"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 3h7l3 3v7H3z"/><path d="M5 3v4h4V3M5 13V9h6v4"/></svg></button></span></div><div class="pane" id="tSrc" contenteditable="true"></div>
+<span class="acts"><button class="icon-btn" onclick="openPreview('tSrc','Nguồn')" title="Xem trước nguồn (Markdown/HTML)"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M1 8s2.5-4.5 7-4.5S15 8 15 8s-2.5 4.5-7 4.5S1 8 1 8z"/><circle cx="8" cy="8" r="2"/></svg></button><button class="icon-btn" onclick="copySrc()" title="Sao chép toàn bộ nội dung nguồn vào clipboard"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="6" y="6" width="7" height="7" rx="1"/><path d="M10 6V3H3v7h3"/></svg></button><button class="icon-btn" onclick="dlSrc()" title="Tải nội dung nguồn đang hiển thị về máy (.txt)"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 2v8M5 7l3 3 3-3M3 12v2h10v-2"/></svg></button><button class="icon-btn" onclick="saveSrc()" title="Lưu nội dung editor nguồn vào sources/ (ghi đè chủ đích)"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 3h7l3 3v7H3z"/><path d="M5 3v4h4V3M5 13V9h6v4"/></svg></button></span></div><textarea class="pane" id="tSrc" placeholder="Nội dung nguồn..."></textarea>
 </div>
-<div class="edcol">
+<div class="edcol" id="colRes">
 <div class="hrow"><h4 id="wOutName">Kết quả</h4>
-<span class="acts"><button class="icon-btn" id="wrapBtn" onclick="wrapTog()" title="Bật/tắt wrap dòng trong editor (wrap giúp cuộn đồng bộ tốt hơn)"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 4h9a3 3 0 010 6H5"/><path d="M8 8l-3 3M8 8L5 5"/><path d="M2 12h12"/></svg></button><button class="icon-btn" onclick="openPreview('tOut','Kết quả')" title="Xem trước kết quả (Markdown/HTML)"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M1 8s2.5-4.5 7-4.5S15 8 15 8s-2.5 4.5-7 4.5S1 8 1 8z"/><circle cx="8" cy="8" r="2"/><path d="M11 3l2 2-2 2"/></svg></button><button class="icon-btn" onclick="findDlg.showModal()" title="Tìm / thay thế (regex)"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="7" cy="7" r="4"/><path d="M10 10l3 3"/></svg></button><button class="icon-btn" onclick="openDiff()" title="So sánh nguồn ↔ kết quả (từng dòng, 2 cột)"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M7 2H2v12h5M9 2h5v12H9"/><path d="M4 5h1M4 8h1M4 11h1M11 5h1M11 8h1M11 11h1"/></svg></button><button class="icon-btn" onclick="copyTl()" title="Sao chép bản dịch vào clipboard"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="6" y="6" width="7" height="7" rx="1"/><path d="M10 6V3H3v7h3"/></svg></button><button class="icon-btn" onclick="dlRes()" title="Tải nội dung kết quả đang hiển thị về máy (.txt)"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 2v8M5 7l3 3 3-3M3 12v2h10v-2"/></svg></button><button class="icon-btn" onclick="saveRes()" title="Lưu nội dung editor kết quả vào results/ (ghi đè chủ đích)"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 3h7l3 3v7H3z"/><path d="M5 3v4h4V3M5 13V9h6v4"/></svg></button></span></div><div class="pane" id="tOut" contenteditable="true"></div>
+<span class="acts"><button class="icon-btn" id="btnFullRes" onclick="toggleResultFull()" title="Kết quả toàn màn hình (ẩn khối tập tin và cột nguồn)"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg></button><button class="icon-btn" id="wrapBtn" onclick="wrapTog()" title="Bật/tắt wrap dòng trong editor (wrap giúp cuộn đồng bộ tốt hơn)"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 4h9a3 3 0 010 6H5"/><path d="M8 8l-3 3M8 8L5 5"/><path d="M2 12h12"/></svg></button><button class="icon-btn" onclick="openPreview('tOut','Kết quả')" title="Xem trước kết quả (Markdown/HTML)"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M1 8s2.5-4.5 7-4.5S15 8 15 8s-2.5 4.5-7 4.5S1 8 1 8z"/><circle cx="8" cy="8" r="2"/><path d="M11 3l2 2-2 2"/></svg></button><button class="icon-btn" onclick="findDlg.showModal()" title="Tìm / thay thế (regex)"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="7" cy="7" r="4"/><path d="M10 10l3 3"/></svg></button><button class="icon-btn" onclick="openDiff()" title="So sánh nguồn ↔ kết quả (từng dòng, 2 cột)"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M7 2H2v12h5M9 2h5v12H9"/><path d="M4 5h1M4 8h1M4 11h1M11 5h1M11 8h1M11 11h1"/></svg></button><button class="icon-btn" onclick="copyTl()" title="Sao chép bản dịch vào clipboard"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="6" y="6" width="7" height="7" rx="1"/><path d="M10 6V3H3v7h3"/></svg></button><button class="icon-btn" onclick="dlRes()" title="Tải nội dung kết quả đang hiển thị về máy (.txt)"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 2v8M5 7l3 3 3-3M3 12v2h10v-2"/></svg></button><button class="icon-btn" onclick="saveRes()" title="Lưu nội dung editor kết quả vào results/ (ghi đè chủ đích)"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 3h7l3 3v7H3z"/><path d="M5 3v4h4V3M5 13V9h6v4"/></svg></button></span></div><textarea class="pane" id="tOut" placeholder="Kết quả AI..."></textarea>
+</div>
 </div>
 </div>
 <h4>Nhật ký hệ thống</h4>
 <div id="wTerm" aria-label="Nhật ký hệ thống"></div>
+<dialog id="dirtyDlg" aria-labelledby="dirtyTitle">
+<h3 id="dirtyTitle">Nội dung chưa lưu</h3>
+<p id="dirtyMsg"></p>
+<div class="row"><button class="btn" id="dirtyCancelBtn">Hủy bỏ</button>
+<button class="btn" id="dirtyDiscardBtn">Bỏ thay đổi</button>
+<button class="btn pri" id="dirtySaveBtn">Lưu</button></div>
+</dialog>
 <dialog id="prevDlg" aria-labelledby="prevTitle" style="max-width:720px;width:90vw">
 <div class="row spread"><span><b id="prevTitle">Preview</b><br><small id="prevSub" style="color:var(--text-muted)"></small></span>
 <button class="btn" id="prevClose" aria-label="Đóng xem trước" onclick="prevDlg.close()">✕ Đóng</button></div>
@@ -174,21 +183,23 @@
 <button class="btn" id="diffClose" aria-label="Đóng so sánh" onclick="diffDlg.close()">✕ Đóng</button></span></div>
 <div id="diffBody" style="max-height:65vh;overflow-y:auto;margin-top:8px"></div>
 </dialog>
-<dialog id="findDlg">
-<h3>Tìm / thay thế</h3>
-<div class="row" id="wFindBar">
-<select id="fTarget"><option value="tOut">Tìm trong: Kết quả</option><option value="tSrc">Tìm trong: Nguồn</option></select>
-<select id="fScope"><option value="one">Phạm vi: file này</option><option value="sources">Tất cả sources</option><option value="results">Tất cả results</option></select>
-<input id="fFind" size="22" placeholder="Tìm (regex: \d+,…)">
-<input id="fRepl" size="26" placeholder="Thay bằng ($1 file này / \1 tất cả file)">
-<label><input type="checkbox" id="fRegex" checked> Regex <a href="https://sigil-ebook.com/sigil-user-guide" target="_blank" rel="noopener" title="Tài liệu regex (PCRE) của Sigil">?</a></label>
+<dialog id="findDlg" aria-labelledby="findTitle">
+<h3 id="findTitle">Tìm / thay thế</h3>
+<div class="row"><label>Tìm trong <select id="fTarget"><option value="tOut">Kết quả</option><option value="tSrc">Nguồn</option></select></label>
+<label>Phạm vi <select id="fScope"><option value="one">File này</option><option value="sources">Tất cả sources</option><option value="results">Tất cả results</option></select></label></div>
+<div class="row"><input id="fFind" size="30" placeholder="Từ khóa (regex: \d+,…)" onkeydown="if(event.key==='Enter'){event.preventDefault();fSearch();}">
+<button class="btn pri" onclick="fSearch()">Tìm kiếm</button></div>
+<div class="row"><input id="fRepl" size="30" placeholder="Thay bằng ($1 file này / \1 tất cả file)">
+<button class="btn" onclick="fReplace()">Thay thế</button>
+<button class="btn" onclick="fReplaceAll()">Thay hết</button></div>
+<div class="row"><label><input type="checkbox" id="fRegex" checked> Regex <a href="https://sigil-ebook.com/sigil-user-guide" target="_blank" rel="noopener" title="Tài liệu regex (PCRE) của Sigil">?</a></label>
 <label><input type="checkbox" id="fCase"> Hoa/thường</label>
-<label><input type="checkbox" id="fWord"> Cả từ</label>
-<button class="btn" onclick="fNext(-1)">← Trước</button>
-<button class="btn" onclick="fNext(1)">Tiếp →</button>
-<button class="btn" onclick="fReplace()">Thay</button>
-<button class="btn" onclick="fReplaceAll()">Thay hết</button>
-<span id="fMsg"></span><button class="btn" onclick="findDlg.close()">Đóng</button></div>
+<label><input type="checkbox" id="fWord"> Cả từ</label></div>
+<div class="row"><button class="btn" onclick="fNext(-1)">↑ Tìm lên</button>
+<button class="btn" onclick="fNext(1)">↓ Tìm xuống</button>
+<span id="fMsg"></span></div>
+<div id="fHits" class="dlgLog" aria-label="Danh sách vị trí tìm thấy"></div>
+<div class="row"><button class="btn" onclick="findDlg.close()">Đóng</button></div>
 </dialog>
 <dialog id="delDlg" aria-labelledby="delTitle">
 <h3 id="delTitle">Xóa file</h3>

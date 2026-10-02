@@ -4,6 +4,43 @@ Mọi thay đổi đáng chú ý của dự án được ghi tại đây, theo
 [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/) và
 [Semantic Versioning](https://semver.org/lang/vi/).
 
+## [Unreleased] — Kế hoạch 32 v3.2: P0 run-guard + textarea (trên `refactor/webui-unified-workspace`)
+
+> Hồ sơ: `docs/32_*` v3.2 (§1.1: 8 điểm P0 chặn Bước 1).
+
+### Added
+- `tests/test_sse_parser.mjs` (12 test: CRLF, fragmentation, flush `TextDecoder`, cắt giữa byte UTF-8/emoji), `tests/test_workspace_pure.mjs` (10 test pair/filter/selection, nạp từ `batch.js` qua `tests/classic_loader.mjs`), `tests/test_translate_guard.mjs` (6 test khóa preparing/guard dirty/AbortController), `tests/test_textarea_migration.mjs` (6 test textarea), `tests/test_boot_restore.mjs` (refresh giữ project).
+- Dialog 3 lựa chọn `#dirtyDlg` (Lưu/Bỏ thay đổi/Hủy, Esc = Hủy an toàn); wrapper `#editorCols` (`#colSrc`/`#colRes`); nút full-view kết quả `#btnFullRes`.
+
+### Changed
+- Editor `#tSrc`/`#tOut` chuyển từ `div[contenteditable]` sang `textarea.pane`; đọc/ghi qua `.value` (`paneGet/paneSet`, tương thích fallback); paste plain-text tại caret (giữ undo native); find/replace dùng `setSelectionRange` (bỏ `<mark>`/`execCommand`); sync-scroll theo tỷ lệ + khóa đệ quy.
+- `readSSE` giữ nguyên payload `{error, cancelled}` (sửa lỗi rút gọn mất flag hủy), `TextDecoder('utf-8', {stream:true})` + flush EOF, `releaseLock` trong `finally`.
+- Luồng gửi đơn: khóa `_runState=preparing` đồng bộ trước mọi `await`; nguồn dirty thì save internal; kết quả dirty thì hỏi Lưu/Bỏ/Hủy; stream gom vào buffer (không xóa/ghi editor giữa chừng, chỉ swap sau `done`); hủy bằng `AbortController` + `POST /api/translate/cancel`, báo “Đã hủy (giữ kết quả cũ)”.
+- Batch: `AbortController` per-run, dừng giữa file khi hủy, báo đúng số file đã xong; merge không xóa editor khi stream.
+- CSS: hai editor 50/50 + responsive `<1180/<960px` (màn hẹp sidebar tự thu thành icon), nút full-view kết quả (`body.resfull` ẩn cả khối tập tin lẫn cột nguồn), `body.running [data-run-lock]` chỉ là lớp visual (guard thật là JS `rejectWhileRunning`).
+- Dialog Tìm kiếm bố cục lại theo hàng (phạm vi → từ khóa + nút Tìm kiếm → thay thế → options → điều hướng): nút `Tìm kiếm` cạnh ô từ khóa (tìm từ đầu), `Tìm lên`/`Tìm xuống`, `Thay thế`; danh sách vị trí `#fHits` (dòng + snippet, click nhảy tới) thay cho highlight toàn văn — rẻ, không overlay, không chạm editor.
+
+### Fixed
+- Tưởng lỗi nhưng đĩa đã lưu (02/10): server persist TRƯỚC emit `done`, client lỡ terminal là kết luận sai. Thêm đối chiếu `reconcileAfterRun` (1 GET file có sẵn, so buffer đủ chunk với đĩa): khớp → báo xong + nạp bản mới (kể cả vừa bấm Hủy cũng nói rõ "đã lưu trước đó"), khác → nút "Nạp lại kết quả", 404/lỗi → giữ nguyên báo lỗi. Không thêm API/endpoint/schema. Sửa luôn `reloadResult` dùng `_wsSrc` (bug `_wsDoc` ma, hàm đang chết).
+- Refresh (F5) mất project đang làm → file list trắng: `listProjects()` gọi `persistProj()` vô điều kiện, ghi đè `ct_proj` đã lưu thành rỗng trước khi `bootProject()` kịp đọc. Chỉ persist khi `_curProj` khác rỗng (khóa bằng `tests/test_boot_restore.mjs`).
+- Batch/gộp lỗi `progPaint is not defined`: hàm này chỉ định nghĩa trong `startTl` ở cả `main` (bug có sẵn — bản cũ chết âm thầm treo nút, bản mới lòi ra nhờ try/catch), đã hoist lên module scope dùng chung single/batch/merge.
+- Server in traceback dài khi client ngắt giữa phiên (Hủy/F5): các emit kết thúc (`done`/`error`) chuyển qua `_emit_sse_quiet`, nuốt `TranslateCancelled` khi không còn ai nghe.
+- Paste mất undo: `setRangeText` đã chứng minh không giữ undo trên Chrome → revert về `execCommand('insertText')` (bản cũ đã đúng).
+- Gửi AI khi kết quả đang chỉnh sửa không còn bị ghi đè ngầm (guard P0-2).
+- Hủy giữa chừng không còn báo “Dịch thất bại” (P0-3).
+- Thao tác file/upload/đổi tên/xóa/mở file khi AI đang chạy bị chặn ở tầng JS, không chỉ CSS (P0-4).
+
+### Changed (khôi phục khối tập tin cũ theo phản hồi 29/09 — tabs bắt buộc)
+- Khôi phục nguyên văn khối tập tin `main`: 2 tab Nguồn/Kết quả (`_wsTab`), xóa theo bên đang xem hoặc cả cặp khi cùng tên, đổi tên 1 file theo bên + hỏi cả cặp / batch rename `rnDlg` đầy đủ, gửi AI theo selection tab Nguồn (1 file gửi ngay, nhiều file chọn gộp/tuần tự), EPUB theo tab Kết quả.
+- Điểm mạnh mới được giữ lại (vô hình với thao tác cũ): run guard + `AbortController` + dirty guard `askDirty` + buffer không xóa editor + `readSSE` giữ payload + textarea + fix refresh + full-view kết quả 50/50 + paste giữ undo.
+- Logic thuần `pairDocuments`/`selectedSources` sống trong `web/js/batch.js` (single-source, test qua `tests/classic_loader.mjs`), chưa đấu vào UI tabs.
+
+### Changed (Bước 4 một phần — navigation, 29/09)
+- Paste plain-text giữ undo (`setRangeText`, `execCommand` chỉ fallback).
+- Gộp song trùng classic/ESM về một nguồn: xóa `web/js/pure/`, `app.js`/`batch.js` là nguồn duy nhất, test nạp trực tiếp qua `tests/classic_loader.mjs`.
+- `goWS()` vào workspace qua `showView()` thay vì giả lập click sidebar.
+- Chưa gỡ nút sidebar "Biên dịch" và chưa gỡ trang `#v-tools`/`tools.js` (chờ duyệt vì là xóa tính năng).
+
 ## [3.6.0] - 2026-09-27 — Tên dự án + slug không dấu & gọn header Biên dịch
 
 ### Added

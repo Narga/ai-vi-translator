@@ -170,7 +170,7 @@ def prepare_single(fh, project: str, fname: str, cfg: dict, prompt_name: str, ex
 
 def execute_single(plan: dict, *, client, nkeys: int, cfg: dict,
                    persist, emit, cancel=None) -> dict:
-    """Pha 2 (sau headers SSE): chạy chunk + persist từng chunk xong. Trả payload done."""
+    """Pha 2 (sau headers SSE): chạy hết chunk rồi persist một lần (atomic). Trả payload done."""
     outs = _run(client, plan["prompts"], [[plan["fname"]]] * len(plan["prompts"]),
                 cfg.get("api_delay_seconds", 2.0), nkeys, emit, cancel=cancel)
     output = "\n\n".join(outs)

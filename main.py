@@ -237,6 +237,14 @@ class Handler(BaseHTTPRequestHandler):
             logger.debug("emit(): kết nối đứt (%s), dừng lặng lẽ", type(e).__name__)
             raise TranslateCancelled("Client đã ngắt kết nối giữa phiên")
 
+    def _emit_sse_quiet(self, event, payload):
+        """Emit kết thúc phiên, nuốt TranslateCancelled khi client đã ngắt
+        (Hủy/F5 giữa phiên) để log server không in traceback dài."""
+        try:
+            self._emit_sse(event, payload)
+        except TranslateCancelled as e:
+            logger.debug("emit cuối bỏ qua, client đã ngắt: %s", e)
+
     def _body_json(self):
         try:
             length = int(self.headers.get("Content-Length") or 0)
@@ -1394,10 +1402,10 @@ class Handler(BaseHTTPRequestHandler):
                                                       cancel=_cancel_event))
         except TranslateCancelled as e:
             log_run(provider["id"], model, "cancelled", str(e), file_id=_file_id(project, fname))
-            self._emit_sse("error", {"error": str(e), "cancelled": True})
+            self._emit_sse_quiet("error", {"error": str(e), "cancelled": True})
         except (ConnectionError, TimeoutError, RuntimeError, ValueError, OSError) as e:
             log_run(provider["id"], model, "error", str(e), file_id=_file_id(project, fname))
-            self._emit_sse("error", {"error": str(e)})
+            self._emit_sse_quiet("error", {"error": str(e)})
         finally:
             _active_job = None
             _translate_lock.release()
@@ -1446,16 +1454,16 @@ class Handler(BaseHTTPRequestHandler):
             if res.get("partial"):
                 log_run(provider["id"], model, "error",
                         f"merge partial: {len(res['saved'])} ok, {len(res['failed'])} fail")
-                self._emit_sse("error", {"error": f"Một số file lỗi: {', '.join(x['file'] for x in res['failed'])}",
+                self._emit_sse_quiet("error", {"error": f"Một số file lỗi: {', '.join(x['file'] for x in res['failed'])}",
                                          "saved": res["saved"], "failed": res["failed"]})
             else:
-                self._emit_sse("done", res)
+                self._emit_sse_quiet("done", res)
         except TranslateCancelled as e:
             log_run(provider["id"], model, "cancelled", str(e))
-            self._emit_sse("error", {"error": str(e), "cancelled": True})
+            self._emit_sse_quiet("error", {"error": str(e), "cancelled": True})
         except (ConnectionError, TimeoutError, RuntimeError, ValueError, OSError) as e:
             log_run(provider["id"], model, "error", str(e))
-            self._emit_sse("error", {"error": str(e)})
+            self._emit_sse_quiet("error", {"error": str(e)})
         finally:
             _active_job = None
             _translate_lock.release()

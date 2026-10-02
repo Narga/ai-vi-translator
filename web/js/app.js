@@ -25,21 +25,61 @@ document.head.appendChild(s);});return _loadedScripts[src];}
 // toast dùng chung (thay alert; restart chỉ confirm 1 lần rồi toast + tự reload)
 function toast(msg, isErr){let d=$('toast');if(!d){d=document.createElement('div');d.id='toast';d.className='toast';document.body.appendChild(d);}
 d.textContent=msg;d.className='toast show'+(isErr?' err':'');clearTimeout(window._toastT);window._toastT=setTimeout(()=>{d.className='toast';},3000);}
+// SSE thuần — single-source: bản này chạy trực tiếp trên browser;
+// Node test nạp chính các hàm này qua tests/classic_loader.mjs (không VM/DOM).
+function parseSSEChunk(buffer, chunkText, onEvent){
+buffer=(buffer||'')+(chunkText||'').replace(/\r\n/g,'\n');
+let idx;
+while((idx=buffer.indexOf('\n\n'))>=0){
+const blk=buffer.slice(0,idx);buffer=buffer.slice(idx+2);
+if(!blk.trim()||blk.startsWith(':'))continue;
+const evMatch=blk.match(/^event:\s*(\w+)/m),ev=evMatch?evMatch[1]:'message';
+const dtMatches=[...blk.matchAll(/^data:\s*(.*)$/gm)].map(m=>m[1]);
+if(!dtMatches.length)continue;
+const dtStr=dtMatches.join('\n');
+let j;
+try{j=JSON.parse(dtStr);}catch(e){throw new Error(`Dữ liệu SSE sự kiện "${ev}" không phải JSON hợp lệ: ${dtStr}`);}
+if(onEvent)onEvent(ev,j);}
+return buffer;}
+function _sseHandle(ev,j,h,state){
+if(ev==='chunk'&&h.onChunk)h.onChunk(j);
+else if(ev==='progress'&&h.onProgress)h.onProgress(j);
+else if(ev==='done'){if(h.onDone)h.onDone(j);state.terminal={done:j};}
+else if(ev==='error'){if(h.onError)h.onError(j);state.terminal={error:j};}}
 // SSE reader dùng chung (startTl + bulk + merge)
 async function readSSE(resp, h){
-const rd=resp.body.getReader(),dec=new TextDecoder();let buf='';
-while(true){const{done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});
-let idx;while((idx=buf.indexOf('\n\n'))>=0){const blk=buf.slice(0,idx);buf=buf.slice(idx+2);
-const ev=(blk.match(/event: (\w+)/)||[])[1],dt=(blk.match(/data: ([\s\S]*)/)||[])[1];if(!ev)continue;
-const j=JSON.parse(dt);
-if(ev==='chunk')h.onChunk&&h.onChunk(j);
-else if(ev==='progress')h.onProgress&&h.onProgress(j);
-else if(ev==='done'){h.onDone&&h.onDone(j);return {done:j};}
-else if(ev==='error'){h.onError&&h.onError(j);return {error:j.error};}}}
-return {done:false};}
+h=h||{};
+if(!resp||!resp.body)throw new Error('Response không có body stream.');
+const rd=resp.body.getReader(),dec=new TextDecoder('utf-8');let buf='';
+const state={terminal:null};
+try{
+while(true){const{done,value}=await rd.read();if(done)break;
+const text=dec.decode(value,{stream:true});
+buf=parseSSEChunk(buf,text,(ev,j)=>_sseHandle(ev,j,h,state));
+if(state.terminal)return state.terminal;}
+const tail=dec.decode();
+if(tail){buf=parseSSEChunk(buf,tail,(ev,j)=>_sseHandle(ev,j,h,state));
+if(state.terminal)return state.terminal;}
+if(!state.terminal)throw new Error('Luồng AI kết thúc mà không có sự kiện done hoặc error.');
+return state.terminal;
+}finally{try{rd.releaseLock();}catch(e){}}}
+// Điều hướng tập trung (Bước 4): không phụ thuộc nút sidebar còn tồn tại hay không.
+function showView(name){
+if(typeof document==='undefined')return;
+document.querySelectorAll('.view').forEach(v=>v.classList.remove('on'));
+const target=document.getElementById('v-'+name);
+if(target)target.classList.add('on');
+document.querySelectorAll('#side [data-v]').forEach(b=>{b.classList.toggle('on',b.dataset.v===name);});
+try{localStorage.setItem('ct_view',name);}catch(e){}
+if(name==='docs'&&typeof loadDocList==='function')loadDocList();}
+// Khóa/mở controls khi AI chạy — visual only, guard thật nằm ở rejectWhileRunning() (workspace.js).
+function setRunning(b){
+try{document.body.classList.toggle('running',!!b);}catch(e){}
+document.querySelectorAll('[data-run-lock]').forEach(x=>{x.disabled=!!b;});
+const s=$('wSendBtn');if(s)s.disabled=!!b;}
 // phím tắt trang Biên dịch (Cmd macOS lẫn Ctrl): Enter=Gửi, S=Lưu, F=Tìm, Esc=đóng dialog
 document.addEventListener('keydown',e=>{
-if(e.key==='Escape'){['sendDlg','findDlg','delDlg','rnDlg','prevDlg','diffDlg','mergeDlg','splitDlg','convertDlg','epubDlg'].forEach(id=>{const d=$(id);if(d&&d.open)d.close();});return;}
+if(e.key==='Escape'){['sendDlg','findDlg','delDlg','rnDlg','prevDlg','diffDlg','mergeDlg','splitDlg','convertDlg','epubDlg','dirtyDlg'].forEach(id=>{const d=$(id);if(d&&d.open)d.close();});return;}
 if(!(e.metaKey||e.ctrlKey))return;
 if(!$('v-workspace')||!$('v-workspace').classList.contains('on'))return;
 const k=e.key.toLowerCase();
