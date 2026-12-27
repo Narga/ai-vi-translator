@@ -16,6 +16,7 @@ $('histBtn').onclick = loadHistory;
 $('histClear7').onclick = () => histClear(false);
 $('histClearAll').onclick = () => histClear(true);
 $('wProv').onchange=fillModels;
+$('sProvSel').onchange=loadProvDetail;
 try{if(localStorage.getItem('ct_wrap')==='0'){['tSrc','tOut','tSrcHl','tOutHl'].forEach(id=>{const el=$(id);if(el)el.classList.add('nowrap');});}}catch(e){}
 $('wPrompt').onchange=updExtraEst;
 $('wExtra').onchange=updExtraEst;

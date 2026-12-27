@@ -293,6 +293,12 @@ def test_project_dropdown_shows_title():
     assert "options" in s  # giữ lựa chọn đang mở khi rebuild sau đổi tên
 
 
+def test_sprovsel_reloads_detail():
+    i = _src("init.js")
+    assert "$('sProvSel').onchange" in i and "loadProvDetail" in i  # đổi provider -> nạp lại form
+    assert "sProvSel').onchange" not in _src("settings.js")  # không gán trùng lặp
+
+
 def test_prompt_placeholder_info():
     html = INDEX_HTML.read_text(encoding="utf-8")
     assert "{{source_text}}" in html and "{{glossary_terms}}" in html  # khối thông tin dưới editor
