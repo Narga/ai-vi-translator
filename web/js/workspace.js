@@ -367,8 +367,8 @@ try{if(_runAbort)_runAbort.abort();}catch(e){}
 try{await fetch('/api/translate/cancel',{method:'POST'}).then(J);
 toast('Đã gửi lệnh hủy.');tlog('Đã gửi lệnh hủy (giữ kết quả cũ, không ghi output dở).');}
 catch(e){toast(e.message,true);}}
+// B6: setRunning một nguồn (visual only; guard thật là rejectWhileRunning/reserveSend).
 function setRunning(b){try{document.body.classList.toggle('running',!!b);}catch(e){}
-document.querySelectorAll('[data-act],[data-run-lock]').forEach(x=>{x.disabled=!!b;});
 const s=$('wSendBtn');if(s)s.disabled=!!b;}
 function progPaint(){const j=window._progLast;if(!j)return;
 const s=Math.round((Date.now()-window._progT0)/1000);

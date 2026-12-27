@@ -77,11 +77,6 @@ try{localStorage.setItem('ct_view',name);}catch(e){}
 if(name==='docs'&&typeof loadDocList==='function')loadDocList();}
 // Drawer mobile: nút 3 gạch bật/tắt sidebar phủ toàn màn hẹp.
 function navToggle(){try{document.body.classList.toggle('navopen');}catch(e){}}
-// Khóa/mở controls khi AI chạy — visual only, guard thật nằm ở rejectWhileRunning() (workspace.js).
-function setRunning(b){
-try{document.body.classList.toggle('running',!!b);}catch(e){}
-document.querySelectorAll('[data-run-lock]').forEach(x=>{x.disabled=!!b;});
-const s=$('wSendBtn');if(s)s.disabled=!!b;}
 // phím tắt trang Biên dịch (Cmd macOS lẫn Ctrl): Enter=Gửi, S=Lưu, F=Tìm, Esc=đóng dialog
 document.addEventListener('keydown',e=>{
 if(e.key==='Escape'){document.body.classList.remove('navopen');const fp=$('findPanel');if(fp&&fp.style.display!=='none')fp.style.display='none';

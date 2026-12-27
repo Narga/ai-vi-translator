@@ -45,6 +45,7 @@ function ftDlgResult(id, r) {
 }
 // --- Ghép file ---
 function mergeOpen() {
+    if (rejectWhileRunning()) return;
     const { files } = ftSel();
     if (files.length < 2) { toast('Chọn ít nhất 2 file để ghép.', true); return; }
     $('mergeCount').textContent = `${files.length} file`;
@@ -55,6 +56,7 @@ function mergeOpen() {
     mergeDlg.showModal();
 }
 async function mergeGo() {
+    if (rejectWhileRunning()) return;
     const { files, side } = ftSel();
     const order = document.querySelector('input[name=mergeOrder]:checked').value;
     const body = { project: wsProj(), files, side, order,
@@ -75,6 +77,7 @@ async function mergeGo() {
 }
 // --- Chia file ---
 function splitOpen() {
+    if (rejectWhileRunning()) return;
     const { files } = ftSel();
     if (!files.length) { toast('Chọn file trước khi chia.', true); return; }
     $('splitCount').textContent = `${files.length} file`;
@@ -84,6 +87,7 @@ function splitOpen() {
     splitDlg.showModal();
 }
 async function splitGo() {
+    if (rejectWhileRunning()) return;
     const { files, side } = ftSel();
     const max_chars = parseInt($('splitMax').value, 10);
     ftDlgLog('splitLog', `▶ Bắt đầu chia ${files.length} file…`);
@@ -102,6 +106,7 @@ async function splitGo() {
 }
 // --- Chuyển đổi định dạng ---
 function convertOpen() {
+    if (rejectWhileRunning()) return;
     const { files } = ftSel();
     if (!files.length) { toast('Chọn file trước khi chuyển đổi.', true); return; }
     $('convertCount').textContent = `${files.length} file`;
@@ -110,6 +115,7 @@ function convertOpen() {
     convertDlg.showModal();
 }
 async function convertGo() {
+    if (rejectWhileRunning()) return;
     const { files, side } = ftSel();
     const body = { project: wsProj(), files, side,
         target: document.querySelector('input[name=convertTarget]:checked').value,
@@ -130,6 +136,7 @@ async function convertGo() {
 }
 // --- Đóng sách EPUB: dialog sửa tiêu đề/tác giả, prefill theo dự án ---
 async function epubOpen() {
+    if (rejectWhileRunning()) return;
     const sel = new Set(wsSel());
     const files = _lists.results.filter(f => sel.has(f));
     if (!files.length) { toast('Chọn ít nhất 1 file ở tab Kết quả để đóng EPUB.', true); return; }
@@ -144,6 +151,7 @@ async function epubOpen() {
     epubDlg.showModal();
 }
 async function epubGo() {
+    if (rejectWhileRunning()) return;
     const sel = new Set(wsSel());
     const files = _lists.results.filter(f => sel.has(f));
     if (!files.length) { toast('Chọn ít nhất 1 file ở tab Kết quả để đóng EPUB.', true); return; }
