@@ -73,7 +73,7 @@ try{const r=await fetch('/api/find-replace',{method:'POST',headers:{'Content-Typ
 body:JSON.stringify({project:p,side:scope,pattern:$('fFind').value,repl:$('fRepl').value,
 regex:$('fRegex').checked,case:$('fCase').checked,word:$('fWord').checked})}).then(J);
 fMsg(`Đã thay ${r.total} chỗ trong ${Object.keys(r.files).length} file.`);
-if(_wsSrc)wsOpen(encodeURIComponent(_wsSrc));listFiles();}
+if(_wsSrc)wsOpen(encodeURIComponent(_wsSrc),{skipDirtyGuard:true});listFiles();}
 catch(e){fMsg(e.message);}}
 ['tSrc','tOut'].forEach(id=>$(id).addEventListener('input',()=>{if($('fTarget').value===id&&_fMatches.length){_fMatches=[];_fIdx=-1;fHitsClear();}hlClear(id);}));
 ['fTarget','fScope','fFind'].forEach(id=>$(id).addEventListener('input',()=>{_fMatches=[];_fIdx=-1;fHitsClear();hlClearAll();}));

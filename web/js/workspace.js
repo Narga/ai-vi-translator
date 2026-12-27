@@ -56,6 +56,11 @@ function paneSet(id,v){const el=$(id);if(!el)return;if('value'in el)el.value=v;e
 if(typeof hlClearAll==='function')hlClearAll();} // nội dung đổi từ ngoài → highlight cũ vô hiệu
 function wsProj(){return _curProj;} // nav 1-project: project hiện tại do setProject() giữ
 function wsDirty(){return sourceDirty()||resultDirty();}
+// B2: tên file đang mở + dấu ● khi chưa lưu (một nguồn paint, gọi ở mọi chỗ đổi nội dung/pane).
+function paintDirty(){
+const s=document.getElementById('wSrcName'),o=document.getElementById('wOutName');
+if(s)s.textContent=(_wsSrc||'Nguồn')+(sourceDirty()?' ●':'');
+if(o)o.textContent=(_wsRes||'Kết quả')+(resultDirty()?' ●':'');}
 let _wsTab='sources';
 const _flt={sortBy:'name',sortOrder:'asc',keyword:''};
 let _lists={sources:[],results:[]};
@@ -112,7 +117,15 @@ const text=(e.clipboardData||window.clipboardData).getData('text/plain');
 if(!document.execCommand('insertText',false,text)){const el=$(id); // fallback khi execCommand thất bại
 try{el.setRangeText(text,el.selectionStart??el.value.length,el.selectionEnd??el.value.length,'end');}catch(_){}}
 $(id).focus();}));
-async function wsOpen(ef){if(rejectWhileRunning())return;const f=decodeURIComponent(ef),p=wsProj();if(!p)return;
+['tSrc','tOut'].forEach(id=>$(id).addEventListener('input',()=>{if(typeof paintDirty==='function')paintDirty();}));
+async function wsOpen(ef,opts){if(rejectWhileRunning())return;const f=decodeURIComponent(ef),p=wsProj();if(!p)return;
+if(!(opts&&opts.skipDirtyGuard)&&wsDirty()){
+const c=await askDirty({title:'Nội dung chưa lưu',
+msg:'Còn thay đổi chưa lưu ở Nguồn/Kết quả. Lưu / Bỏ thay đổi / Hủy trước khi mở file khác?'});
+if(c==='cancel')return;
+if(c==='save'){
+if(sourceDirty())await saveSide('tSrc','sources');
+if(resultDirty())await saveSide('tOut','results');}}
 _wsStats='';
 try{const s=await fetch(`/api/projects/${encodeURIComponent(p)}/file?filename=${encodeURIComponent(f)}&side=sources`).then(J);
 _wsSrc=f;paneSet('tSrc',s.content);
@@ -120,7 +133,7 @@ _wsStats=fStats(f,s.content);}catch(e){_wsSrc=null;}
 try{const r=await fetch(`/api/projects/${encodeURIComponent(p)}/file?filename=${encodeURIComponent(f)}&side=results`).then(J);
 _wsRes=f;paneSet('tOut',r.content);
 if(!_wsStats)_wsStats=fStats(f,r.content);}catch(e){_wsRes=null;paneSet('tOut','');toast('Chưa có kết quả — bấm Gửi AI.');}
-_fMatches=[];updFileInfo();_paneSaved={tSrc:paneGet('tSrc'),tOut:paneGet('tOut')};listFiles();}
+_fMatches=[];updFileInfo();_paneSaved={tSrc:paneGet('tSrc'),tOut:paneGet('tOut')};listFiles();paintDirty();}
 function wsPick(){$('wFileInput').click();}
 async function wsUpload(files){if(rejectWhileRunning())return;const p=wsProj();if(!p||!files.length)return;let ok=0,fail=0;const saved=[];
 for(const f of files){try{const r=await fetch(`/api/projects/${encodeURIComponent(p)}/upload?filename=${encodeURIComponent(f.name)}&side=${_wsTab}`,{method:'POST',body:f}).then(J);
@@ -178,7 +191,7 @@ toast(on?'Kết quả toàn màn hình (đã ẩn tập tin + nguồn).':'Đã h
 async function reloadResult(project,file){
 try{const r=await fetch(`/api/projects/${encodeURIComponent(project)}/file?filename=${encodeURIComponent(file)}&side=results`).then(J);
 if(wsProj()!==project)return;
-if(_wsSrc===file||_wsRes===file){paneSet('tOut',r.content||'');_paneSaved['tOut']=paneGet('tOut');}
+if(_wsSrc===file||_wsRes===file){paneSet('tOut',r.content||'');_paneSaved['tOut']=paneGet('tOut');paintDirty();}
 $('wMsg').textContent=`Đã nạp lại results/${file}`;}catch(err){toast('Lỗi nạp lại: '+err.message,true);}}
 function showReloadButton(project,file){
 try{
@@ -211,7 +224,7 @@ if(inScope&&runChunks.length>0){
 const st=await reconcileAfterRun(runProject,runFile,runChunks);
 if(st==='confirmed'){
 paneSet('tOut',runChunks.filter(Boolean).join('\n\n'));
-_paneSaved['tOut']=paneGet('tOut');listFiles();
+_paneSaved['tOut']=paneGet('tOut');listFiles();paintDirty();
 if(wasCancel){$('wMsg').textContent='⏹ Đã hủy — nhưng server đã lưu xong trước đó, đang hiển thị bản mới.';tlog('Hủy muộn: file đã lưu, đã nạp bản mới.','err');}
 else{$('wMsg').textContent='✅ Xong! Đã lưu vào results/'+runFile+' (xác nhận từ đĩa sau khi rớt sự kiện).';tlog(`Hoàn tất muộn ${runFile} → results/ (xác nhận từ đĩa).`,'ok');}
 return;}
@@ -267,7 +280,7 @@ onDone:d=>{clearInterval(window._progT);
 if(wsProj()!==runProject||_wsSrc!==runFile)return;
 paneSet('tOut',runChunks.filter(Boolean).join('\n\n'));
 $('wMsg').textContent='✅ Xong! Đã lưu vào results/'+runFile+'.';tlog(`Xong ${runFile} → results/ (server đã lưu).`,'ok');
-_paneSaved['tOut']=paneGet('tOut');listFiles();
+_paneSaved['tOut']=paneGet('tOut');listFiles();paintDirty();
 const w=(d&&d.warnings||[]).filter(x=>x.warnings&&x.warnings.length);
 if(w.length){const t=`Cảnh báo output: ${w.map(x=>`chunk ${x.i} (${x.warnings.join(',')})`).join('; ')} — chỉ cảnh báo, không tự sửa.`;
 $('wMsg').innerHTML+='<br><span class=err>'+esc(t)+'</span>';tlog(t,'err');}},
@@ -344,7 +357,7 @@ async function saveSide(paneId,side,{internalRun}={}){if(rejectWhileRunning({int
 const f=side==='sources'?_wsSrc:_wsRes;if(!f){toast('Chưa mở file '+(side==='sources'?'nguồn':'kết quả')+'.',true);return;}
 await fetch('/api/save',{method:'POST',headers:{'Content-Type':'application/json'},
 body:JSON.stringify({project:wsProj(),file:f,side,content:paneGet(paneId)})}).then(J);
-$('wMsg').textContent=`Đã lưu ${side}/`+f+'.';tlog(`Đã lưu ${side}/${f} (ghi đè chủ đích).`,'ok');_paneSaved[paneId]=paneGet(paneId);listFiles();}
+$('wMsg').textContent=`Đã lưu ${side}/`+f+'.';tlog(`Đã lưu ${side}/${f} (ghi đè chủ đích).`,'ok');_paneSaved[paneId]=paneGet(paneId);listFiles();paintDirty();}
 function saveSrc(){return saveSide('tSrc','sources')}function saveRes(){return saveSide('tOut','results')}
 function retryTl(){startTl()} // dịch lại toàn bộ file đang mở từ chunk đầu (không resume)
 async function cancelTl(){if(_runState!=='preparing'&&_runState!=='running')return;
@@ -423,7 +436,7 @@ else{$('wBulkMsg').innerHTML='<span class=err>Batch lỗi: '+esc(err.message)+'<
 }finally{
 clearInterval(window._progT);
 resetRun();setRunning(false);listFiles();
-if(doneOk.length&&!_cancelRequested){await wsOpen(encodeURIComponent(doneOk[doneOk.length-1]));
+if(doneOk.length&&!_cancelRequested){await wsOpen(encodeURIComponent(doneOk[doneOk.length-1]),{skipDirtyGuard:true});
 toast(`Đã nạp kết quả: ${doneOk[doneOk.length-1]}`);}}}
 // gộp nhiều file -> 1 phiên, server tách đúng về từng file (gọi từ dialog Gửi AI)
 async function wsMergeTranslate(fs,inConfirmed){
@@ -470,7 +483,7 @@ if(mw.length)tlog(`Cảnh báo: ${mw.map(x=>`${x.file} (${x.warnings.join(',')})
 if(saved.filter(x=>x.guessed).length)tlog('Lưu ý: file gán theo vị trí có thể sai đoạn — mở Diff kiểm tra trước khi dùng.','err');
 if(saved.length){_wsSrc=null;_wsRes=saved[0].file;
 try{const d=await fetch(`/api/projects/${encodeURIComponent(p)}/file?filename=${encodeURIComponent(saved[0].file)}&side=results`).then(J);
-paneSet('tOut',d.content);_paneSaved['tOut']=paneGet('tOut');}catch(e){}}
+paneSet('tOut',d.content);_paneSaved['tOut']=paneGet('tOut');paintDirty();}catch(e){}}
 clearInterval(window._progT);
 resetRun();setRunning(false);listFiles();listProjects();}
 // --- Batch rename: preview + xác nhận (không auto-sync, không ghi đè) ---
