@@ -216,8 +216,11 @@ def execute_merge(plan: dict, *, client, nkeys: int, cfg: dict,
     src_map = dict(plan["parts"])
     saved, failed = [], []
     for f in plan["files"]:
+        content = parts_out.get(f, "")
+        if not content.strip():
+            failed.append({"file": f, "error": "không tách được phần của file này"})
+            continue
         try:
-            content = parts_out.get(f, "")
             persist(plan["project"], f, content, 0)
             saved.append({"file": f, "chars": len(content.encode("utf-8")),
                           "warnings": warn_output(src_map.get(f, ""), content),

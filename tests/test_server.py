@@ -263,7 +263,18 @@ def test_prefs_extended(app):
     assert "OFF" in d["thinking_levels"]
 
 
-def test_merge_translate(app):
+def test_merge_translate(app, monkeypatch):
+    import main as server
+
+    class MarkerFakeClient(FakeClient):
+        async def translate_chunk(self, prompt: str, on_attempt=None, abort=None) -> str:
+            if on_attempt:
+                on_attempt(1, 0)
+            # AI giữ marker của từng file để split_output tách chính xác
+            return ("===== FILE: ch01.md =====\nDỊCH: một\n\n"
+                    "===== FILE: ch02.md =====\nDỊCH: hai")
+
+    monkeypatch.setattr(server, "build_client", MarkerFakeClient)
     _seed(app)
     req = urllib.request.Request(app + "/api/projects/Kiem_Hiep/upload?filename=ch02.md",
                                  data="Nội dung hai.".encode(), method="POST")
