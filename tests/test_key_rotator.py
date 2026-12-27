@@ -31,7 +31,19 @@ def test_reset_chunk_attempt():
     rotator.start_chunk_attempt()
     rotator.try_next_key()
     rotator.start_chunk_attempt()
-    assert rotator.try_next_key() is not None
+    # không quay lại đã thử: chunk mới vẫn giữ key hiện tại, bước tiếp None (hết key phía sau)
+    assert rotator.get_current_key() == "KEY_2"
+    assert rotator.try_next_key() is None
+
+
+def test_429_key_not_reused_in_same_chunk():
+    rotator = KeyRotator(["K1", "K2", "K3"])
+    rotator.start_chunk_attempt()
+    assert rotator.try_next_key() == "K2"  # K1 429
+    assert rotator.try_next_key() == "K3"  # K2 429
+    assert rotator.try_next_key() is None  # không quay lại K1/K2
+    rotator.start_chunk_attempt()
+    assert rotator.get_current_key() == "K3"  # chunk mới: vẫn ở key hiện tại
 
 
 def test_dedup_and_whitespace():

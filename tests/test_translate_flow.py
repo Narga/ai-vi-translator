@@ -86,6 +86,48 @@ def test_timeout_2_lan_lien_tiep_thi_dung():
     assert run(go()) == 2  # hết budget 2 attempt/chunk
 
 
+def test_timeout_retry_cung_key_va_khong_doi_model():
+    async def go():
+        seen_keys = []
+        client = OpenAICompatClient(KeyRotator(["K1", "K2"]), model="m-fixed", base_url="http://x")
+        orig = client._build_request
+
+        def spy(key, prompt):
+            seen_keys.append(key)
+            return orig(key, prompt)
+
+        client._build_request = spy
+        with patch("httpx.AsyncClient.post", new_callable=AsyncMock) as m:
+            m.side_effect = [httpx.TimeoutException("chậm"), _openai_ok("OK")]
+            out = await client.translate_chunk("Hi")
+            sent = [c.kwargs["json"]["model"] for c in m.call_args_list]
+        return out, seen_keys, sent
+
+    out, keys, models = run(go())
+    assert out == "OK" and keys == ["K1", "K1"] and models == ["m-fixed", "m-fixed"]
+
+
+def test_429_doi_key_khong_goi_lai_key_cu():
+    async def go():
+        seen_keys = []
+        client = OpenAICompatClient(KeyRotator(["BAD", "BAD2", "GOOD"]), model="m", base_url="http://x")
+        orig = client._build_request
+
+        def spy(key, prompt):
+            seen_keys.append(key)
+            return orig(key, prompt)
+
+        client._build_request = spy
+        with patch("httpx.AsyncClient.post", new_callable=AsyncMock) as m:
+            m.side_effect = [_status(429), _status(429), _openai_ok("OK")]
+            out = await client.translate_chunk("Hi")
+            sent = [c.kwargs["json"]["model"] for c in m.call_args_list]
+        return out, seen_keys, sent
+
+    out, keys, models = run(go())
+    assert out == "OK" and keys == ["BAD", "BAD2", "GOOD"] and models == ["m", "m", "m"]
+
+
 def test_429_doi_key_roi_thanh_cong():
     async def go():
         client = OpenAICompatClient(KeyRotator(["BAD", "GOOD"]), model="m", base_url="http://x")

@@ -21,10 +21,18 @@ class KeyRotator:
             raise ValueError("Danh sách API Key đang trống! Vui lòng nạp key vào config/providers.json.")
         return self.keys[self.current_idx]
 
+    def _next_untried(self) -> Optional[int]:
+        # Không quay lại key đã 429 trong chunk này: chỉ tiến, tìm key chưa thử tiếp theo
+        for i in range(self.current_idx + 1, len(self.keys)):
+            if i not in self._tried_in_chunk:
+                return i
+        return None
+
     def try_next_key(self) -> Optional[str]:
         """Chuyển sang key tiếp theo khi gặp 429. None nếu đã thử hết."""
         self._tried_in_chunk.add(self.current_idx)
-        if len(self._tried_in_chunk) >= len(self.keys):
+        nxt = self._next_untried()
+        if nxt is None:
             return None
-        self.current_idx = (self.current_idx + 1) % len(self.keys)
+        self.current_idx = nxt
         return self.keys[self.current_idx]
