@@ -1375,18 +1375,24 @@ class Handler(BaseHTTPRequestHandler):
             return self._err("Đang có 1 phiên dịch chạy. Vui lòng chờ xong.", 409)
         global _active_job
         _cancel_event.clear()
-
+        started = False
         try:
-            plan = svc.prepare_single(SafeFileHandler(), project, fname, cfg, prompt_name, extra)
-        except (ValueError, FileNotFoundError) as e:
-            _translate_lock.release()
-            return self._err(str(e), 404)
+            try:
+                plan = svc.prepare_single(SafeFileHandler(), project, fname, cfg, prompt_name, extra)
+            except (ValueError, FileNotFoundError) as e:
+                return self._err(str(e), 404)
+            except (OSError, UnicodeDecodeError) as e:
+                return self._err(f"Không đọc được file nguồn: {e}", 400)
 
-        self.send_response(200)
-        self.send_header("Content-Type", "text/event-stream; charset=utf-8")
-        self.send_header("Cache-Control", "no-cache")
-        self.end_headers()
-        _active_job = (project, fname)  # sau mọi pre-check — finally luôn dọn
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+            self.send_header("Cache-Control", "no-cache")
+            self.end_headers()
+            _active_job = (project, fname)  # sau mọi pre-check — finally luôn dọn
+            started = True
+        finally:
+            if not started:
+                _translate_lock.release()
 
         _fh = SafeFileHandler()
 
@@ -1427,18 +1433,24 @@ class Handler(BaseHTTPRequestHandler):
             return self._err("Đang có 1 phiên dịch chạy. Vui lòng chờ xong.", 409)
         global _active_job
         _cancel_event.clear()
-
+        started = False
         try:
-            plan = svc.prepare_merge(SafeFileHandler(), project, files, cfg, prompt_name, extra)
-        except (ValueError, FileNotFoundError) as e:
-            _translate_lock.release()
-            return self._err(str(e), 404)
+            try:
+                plan = svc.prepare_merge(SafeFileHandler(), project, files, cfg, prompt_name, extra)
+            except (ValueError, FileNotFoundError) as e:
+                return self._err(str(e), 404)
+            except (OSError, UnicodeDecodeError) as e:
+                return self._err(f"Không đọc được file nguồn: {e}", 400)
 
-        self.send_response(200)
-        self.send_header("Content-Type", "text/event-stream; charset=utf-8")
-        self.send_header("Cache-Control", "no-cache")
-        self.end_headers()
-        _active_job = (project, list(files))
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+            self.send_header("Cache-Control", "no-cache")
+            self.end_headers()
+            _active_job = (project, list(files))
+            started = True
+        finally:
+            if not started:
+                _translate_lock.release()
 
         _fh = SafeFileHandler()
 

@@ -835,3 +835,18 @@ def test_translate_rejects_bad_utf8(app):
                 {"project": "Kiem_Hiep", "file": "xau.md",
                  "provider_id": "gemini-default", "prompt": "default_translation.txt"})
     assert s == 404 and "UTF-8" in b.decode()  # strict: từ chối sớm (contract đọc-lỗi -> 404 giữ nguyên), message cứu dữ liệu ổn định
+
+
+def test_translate_prepare_oserror_releases_lock(app, monkeypatch):
+    import main as server
+    _seed(app)
+
+    def boom(*a, **k):
+        raise OSError("đĩa lỗi")
+
+    monkeypatch.setattr(server.svc, "prepare_single", boom)
+    body = {"project": "Kiem_Hiep", "file": "ch01.md",
+            "provider_id": "gemini-default", "prompt": "default_translation.txt"}
+    for _ in range(2):  # lần 2 không được 409: lock đã thả dù prepare lỗi
+        s, _ = call(app, "POST", "/api/translate", body)
+        assert s == 400
