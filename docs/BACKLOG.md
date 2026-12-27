@@ -54,6 +54,45 @@
 - [x] **Bước 7**: Hai editor 50/50 + nút full-view `#btnFullRes` (`body.resfull`), responsive `≤959px` (sidebar tự thu icon) và `@media (max-width: 820px)`, sync-scroll theo tỷ lệ.
 - [ ] **Bước 8**: Suites tự động xanh; checklist browser thủ công (§Bước 8 mục 1–9 trong `32_*`) — user đã xác nhận IME tốt; còn lại chờ chạy tay (dịch AI thật, EPUB Calibre/Sigil, F5 giữa phiên).
 
+## ĐỂ LẠI / THEO DÕI SAU RÀ SOÁT 33 (27/12/2026 — `docs/34_*` bản 5)
+
+> Đã **không** làm trong đợt 34 theo quyết định người dùng. Giữ đây làm điểm tham chiếu;
+> không tự mở lại khi chưa có nhu cầu thực tế.
+
+- [ ] **D5 — TẠM HOÃN `core/project_ops.py`** (không "đóng vĩnh viễn"): `main.py` vẫn là nguồn sự thật HTTP/SSE; không tách module chỉ vì `Handler` dài.
+  Lý do: app cá nhân local ít chạy; giảm dòng không cải thiện chất lượng bản dịch/hiệu quả gửi–nhận; tách lúc này chỉ đổi vị trí + tăng chi phí đồng bộ/test.
+  **Trigger mở lại:** cần test độc lập, tái sử dụng ngoài HTTP handler, nhóm code cohesion rõ, hoặc `main.py` vượt ngưỡng làm sửa luồng chính khó hơn. Đừng lấy mục tiêu "giảm ≥300 dòng" làm tiêu chí.
+- [ ] **A6a** — gộp/dọn helper mask key còn lại (chỉ khi caller/test xác nhận, không mở rộng phạm vi; giữ hiển thị key đầy đủ theo manifesto).
+- [ ] **A6b** — các mục key/provider phụ để lại (chỉ mở khi có yêu cầu thực tế).
+- [ ] **A7** — để lại theo bản 5 (xem `docs/34_*`).
+- [ ] **B4b** — thống nhất `confirm()`/`prompt()` tuỳ biến: **để lại**, giữ native vì app cá nhân local dùng đủ. Chỉ mở lại nếu gặp thao tác xóa không thể hủy, nhãn gây hiểu nhầm hoặc lỗi async thực tế; khi đó chỉ chuyển thao tác phá hủy dữ liệu và dùng lại `askDirty`.
+- [ ] **B5** — sidebar thêm lối vào Biên dịch: **theo dõi**; chỉ thêm khi thực sự không tìm được workspace hoặc đi qua quá nhiều bước lặp lại (giữ guard `_curProj`, không thêm navigation framework).
+- [ ] **B7-full** — a11y markup rộng (chuyển `<span onclick>`/`<h4 onclick>` thành `<button>`, ~30 `aria-label`, audit toàn trang): **để lại**; chỉ mở khi gặp khó khăn bàn phím/focus thực tế.
+- [ ] **D2/D3** — sửa `BACKLOG`/`ROADMAP` mục 30/31/32/#v-tools/Diff Viewer/dead code và mâu thuẫn `docs/32_*`/`docs/23_*`: **theo dõi**, chỉ làm khi dùng docs để lập kế hoạch hoặc trước đợt phát hành.
+- [ ] **D7-large** — checklist lớn EPUB/Calibre, 50–100 MB, responsive, archive/import/export: **để lại**, chỉ mở khi có nhu cầu sử dụng thực tế.
+- [ ] **Q2 mở rộng** — nhiều key cho OpenAI-compatible: **backlog tương lai**; đợt 34 chỉ cảnh báo (schema `api_key` đơn giữ nguyên).
+- [ ] **C1–C6 — hiệu năng (theo dõi, KHÔNG làm đợt 34):**
+  - C1 một `AIProviderManager` dùng chung (cache model) — huỷ nếu phải thêm nhiều cơ chế reset hoặc ảnh hưởng fixture `test_server.py`; chỉ làm khi benchmark xác nhận đáng tối ưu.
+  - C2 glossary đọc 1 lần trong `build_prompts`.
+  - C3 cache migration `get_db()` (ghi chú cần restart khi schema đổi).
+  - C4 tái dùng `httpx.AsyncClient` trong một phiên dịch (chỉ khi benchmark cho thấy chi phí đáng kể).
+  - C5/C6 xem `docs/34_*`.
+- [ ] **B3-debounce lịch sử**: chỉ thêm debounce 200ms nếu lọc lịch sử thực sự chậm hoặc tạo quá nhiều request; khi đó mới thêm `histDebounce` + test số request.
+
+## CHECKLIST SMOKE TEST TAY — LUỒNG CHÍNH (D7-lite, 27/12/2026)
+
+> Ngắn gọn, dùng cho bàn giao/đợt sau. Đánh dấu `[x]` khi đã chạy trên trình duyệt thật + provider thật.
+> **Chưa chạy mục nào trong đợt 34** (test tự động xanh 275 pytest + 65 node; không gọi provider thật).
+
+- [ ] Dịch một file (1 file → `Gửi AI →`, thấy tiến độ, kết quả tự lưu `results/`, header có tên file).
+- [ ] Timeout → retry cùng key tối đa 1 lần (tổng 2 attempt), không đổi provider/model.
+- [ ] 429/limit quota → chuyển sang key kế tiếp, không quay lại key đã 429 trong cùng chunk.
+- [ ] Merge thiếu marker → tách về từng file, cảnh báo "gán theo vị trí, kiểm tra lại" hoặc phần rỗng không ghi đè bản dịch cũ.
+- [ ] Hủy giữa chừng (nút Hủy hoặc Esc) → giữ kết quả cũ, không ghi output dở, gửi lại được ngay.
+- [ ] Mở file khác khi Nguồn/Kết quả đang sửa chưa lưu → hỏi Lưu/Bỏ/Hủy (1 dialog cho cả 2 pane), header hiện `●`.
+- [ ] Bấm công cụ file (Ghép/Chia/Đổi dạng/EPUB) khi AI đang dịch → toast "AI đang chạy", không mở dialog; nút Export card dự án vẫn bấm được.
+- [ ] Unicode tiếng Việt: nạp file UTF-8 có dấu, dịch, lưu, đối chiếu không mất dấu; file không hợp lệ bị từ chối.
+
 ## P3 — Chỉ làm khi cần (hoãn dài hạn)
 
 - Token/chi phí ước tính trong dialog Gửi AI (hiển thị, không cam kết).
