@@ -239,6 +239,10 @@ def test_provider_endpoints_masked_and_save(app):
     s, b = call(app, "POST", "/api/settings/save",
                 {"provider_id": "gemini-default", "selected_model": "gpt-4o"})
     assert s == 400
+    # api_keys sai kiểu -> 400 (không 500/disconnect)
+    s, b = call(app, "POST", "/api/settings/save",
+                {"provider_id": "gemini-default", "api_keys": "không phải list"})
+    assert s == 400
 
 
 def test_provider_crud_and_model_info(app):

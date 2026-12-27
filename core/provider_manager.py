@@ -140,6 +140,8 @@ class AIProviderManager:
         self.config_dir.mkdir(parents=True, exist_ok=True)
         try:
             atomic_write_json(self.config_file, data, validator=self._validate)
+        except ValueError:
+            raise
         except Exception as e:
             raise RuntimeError(f"Lưu providers.json thất bại: {e}")
 
@@ -194,6 +196,8 @@ class AIProviderManager:
             raise ValueError(f"Provider ID '{provider_id}' không tồn tại.")
 
         if api_keys is not None:  # single-user: lưu nguyên danh sách đang sửa
+            if not isinstance(api_keys, list) or not all(isinstance(k, str) for k in api_keys):
+                raise ValueError("api_keys phải là danh sách chuỗi.")
             provider["api_keys"] = [k.strip() for k in api_keys if k.strip()]
 
         if api_key is not None:

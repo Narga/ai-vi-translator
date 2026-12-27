@@ -62,6 +62,13 @@ def test_namespace_validation(mgr):
     assert mgr.get_by_id("gemini-default")["default_model"] == "gemini-fresh-1"
 
 
+def test_save_config_invalid_raises_value_error(mgr):
+    with pytest.raises(ValueError):
+        mgr.save_config({"providers": "không phải list"})
+    with pytest.raises(ValueError):
+        mgr.update_provider_keys_and_model("gemini-default", api_keys="không phải list")
+
+
 def test_atomic_write_backup(mgr):
     mgr.update_provider_keys_and_model("gemini-default", api_keys=["K1"])
     assert (mgr.config_dir / "providers.json.bak").exists()
