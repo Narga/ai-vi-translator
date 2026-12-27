@@ -25,7 +25,7 @@ _loadedScripts[src]=new Promise((resolve,reject)=>{const s=document.createElemen
 s.src=src;s.onload=resolve;s.onerror=()=>reject(new Error('Không tải được '+src));
 document.head.appendChild(s);});return _loadedScripts[src];}
 // toast dùng chung (thay alert; restart chỉ confirm 1 lần rồi toast + tự reload)
-function toast(msg, isErr){let d=$('toast');if(!d){d=document.createElement('div');d.id='toast';d.className='toast';document.body.appendChild(d);}
+function toast(msg, isErr){let d=$('toast');if(!d){d=document.createElement('div');d.id='toast';d.className='toast';d.setAttribute('role','status');d.setAttribute('aria-live','polite');document.body.appendChild(d);}
 d.textContent=msg;d.className='toast show'+(isErr?' err':'');clearTimeout(window._toastT);window._toastT=setTimeout(()=>{d.className='toast';},3000);}
 // SSE thuần — single-source: bản này chạy trực tiếp trên browser;
 // Node test nạp chính các hàm này qua tests/classic_loader.mjs (không VM/DOM).

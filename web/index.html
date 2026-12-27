@@ -123,8 +123,8 @@
 <div class="row"><button class="btn" onclick="epubDlg.close()">Đóng</button>
 <button class="btn pri" onclick="epubGo()">Tạo EPUB</button></div>
 </dialog>
-<p id="wMsg"></p>
-<p id="wProg" style="color:var(--text-muted)"></p>
+<p id="wMsg" role="status" aria-live="polite"></p>
+<p id="wProg" style="color:var(--text-muted)" role="status" aria-live="polite"></p>
 <div id="wsCols">
 <div id="wFilesWrap">
 <div class="hrow"><h4 onclick="wsPick()" title="Bấm để chọn file tải lên" style="cursor:pointer">Tập tin</h4>

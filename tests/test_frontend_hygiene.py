@@ -426,3 +426,14 @@ def test_editor_download_and_rename_scope():
     html = INDEX_HTML.read_text(encoding="utf-8")
     assert html.index("js/batch.js") < html.index("js/workspace.js")  # khối chung load trước
     assert "js/tools.js" not in html  # trang Công cụ đã gỡ (Bước 4)
+
+
+def test_b7_accessibility_minimal():
+    # B7-lite: focus-visible + aria-live cho trạng thái dịch/toast, không đổi markup rộng.
+    css = (REPO / "web" / "css" / "app.css").read_text(encoding="utf-8")
+    html = INDEX_HTML.read_text(encoding="utf-8")
+    app = _src("app.js")
+    assert ":focus-visible" in css
+    assert 'id="wMsg" role="status" aria-live="polite"' in html
+    assert 'id="wProg"' in html and 'aria-live="polite"' in html
+    assert "setAttribute('aria-live','polite')" in app and "setAttribute('role','status')" in app
