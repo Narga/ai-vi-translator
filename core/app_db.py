@@ -42,7 +42,7 @@ def file_id(project: str, filename: str, db_path: Path = DB_PATH) -> int | None:
     # Policy: chỉ bắt sqlite3.Error (schema/lock/path sai) + warning có trace;
     # KHÔNG nuốt mọi Exception — lỗi lập trình phải nổ to để thấy.
     try:
-        with db() as con:
+        with db(db_path) as con:
             row = con.execute("SELECT id FROM files WHERE project_slug=? AND filename=?",
                               (project, filename)).fetchone()
         return row[0] if row else None
