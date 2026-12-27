@@ -20,11 +20,19 @@ async function openPrompt() {
     }
     await loadPrompt();
 }
-async function loadPrompt(){const n=$('prList').value;const d=await fetch('/api/prompts/'+encodeURIComponent(n)).then(J);$('prBody').value=d.content;$('prBody').dataset.name=n;_prOrig=d.content;}
+async function loadPrompt(){const n=$('prList').value;
+try{const d=await fetch('/api/prompts/'+encodeURIComponent(n)).then(J);$('prBody').value=d.content;$('prBody').dataset.name=n;_prOrig=d.content;}
+catch(e){toast(e.message,true);}}
 async function newPrompt(){const n=$('prNew').value.trim();if(!n)return;
-await fetch('/api/prompts/'+encodeURIComponent(n),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({content:''})}).then(J);await loadMeta();$('prList').value=n;await loadPrompt();}
+const dup=[...$('prList').options].some(o=>o.value===n);
+if(dup){const ok=await askDirty({title:'Prompt đã tồn tại',msg:`Ghi đè nội dung prompt "${n}"?`,canSave:false,okLabel:'Ghi đè',cancelLabel:'Hủy'});
+if(ok!=='discard')return;}
+try{await fetch('/api/prompts/'+encodeURIComponent(n),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({content:''})}).then(J);}
+catch(e){toast(e.message,true);return;}
+await loadMeta();$('prList').value=n;await loadPrompt();}
 async function savePrompt(){const n=$('prList').value;
-await fetch('/api/prompts/'+encodeURIComponent(n),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({content:$('prBody').value})}).then(J);
+try{await fetch('/api/prompts/'+encodeURIComponent(n),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({content:$('prBody').value})}).then(J);}
+catch(e){toast(e.message,true);return;}
 _prOrig=$('prBody').value;
 toast('Đã lưu '+n);}
 async function renamePrompt(){const o=$('prList').value;

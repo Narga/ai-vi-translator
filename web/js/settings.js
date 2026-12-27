@@ -103,8 +103,9 @@ async function saveProvider(){const p=curProv();const isG=p.type==='gemini';
 const lines=$('sKeys').value.split('\n').map(s=>s.trim()).filter(Boolean);
 const body={provider_id:p.id,selected_model:selOrCustom()||undefined,thinking:$('sThink').value,docs_url:$('sDocs').value.trim()};
 if(isG){body.api_keys=lines;}else{body.api_key=lines[0]||'';body.base_url=$('sBase').value.trim();}
+const multiWarn=!isG&&lines.length>1?'OpenAI-compatible chỉ dùng 1 key — chỉ dòng đầu được lưu.':'';
 try{await fetch('/api/settings/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(J);
-$('sMsg').textContent='Đã lưu.';delete window._Models[p.id];loadMeta().then(loadProvDetail);}catch(e){$('sMsg').innerHTML='<span class=err>'+e.message+'</span>';}}
+$('sMsg').textContent=multiWarn?('Đã lưu. '+multiWarn):'Đã lưu.';delete window._Models[p.id];loadMeta().then(loadProvDetail);}catch(e){$('sMsg').innerHTML='<span class=err>'+e.message+'</span>';}}
 async function setActive(){await fetch('/api/settings/save',{method:'POST',headers:{'Content-Type':'application/json'},
 body:JSON.stringify({provider_id:$('sProvSel').value,set_active:true})}).then(J);loadMeta();}
 async function addProvider(){const body={name:$('nName').value.trim(),type:$('nType').value,

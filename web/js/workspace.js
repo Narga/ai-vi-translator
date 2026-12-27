@@ -43,6 +43,7 @@ $('dirtyTitle').textContent=opt.title||'Nội dung chưa lưu';
 $('dirtyMsg').textContent=opt.msg||'Tài liệu có chỉnh sửa chưa được lưu vào ổ đĩa.';
 const btnSave=$('dirtySaveBtn');
 if(btnSave)btnSave.style.display=opt.canSave===false?'none':'inline-block';
+const btnDiscard=$('dirtyDiscardBtn');if(btnDiscard)btnDiscard.textContent=opt.okLabel||'Bỏ thay đổi';
 $('dirtyCancelBtn').onclick=()=>finish('cancel');
 $('dirtyDiscardBtn').onclick=()=>finish('discard');
 if(btnSave)btnSave.onclick=()=>finish('save');
