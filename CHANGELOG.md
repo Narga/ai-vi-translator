@@ -4,6 +4,30 @@ Mọi thay đổi đáng chú ý của dự án được ghi tại đây, theo
 [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/) và
 [Semantic Versioning](https://semver.org/lang/vi/).
 
+## [Unreleased] — rà soát 33 (kế hoạch 34)
+
+### Added
+- Màn hiện tại có `paintDirty()`: tiêu đề cột (`#wSrcName`/`#wOutName`) hiện tên file đang mở kèm dấu `●` khi còn chỉnh sửa chưa lưu; cập nhật sau khi lưu, nạp lại, hoàn tất dịch/gộp.
+- `tests/test_send_gate.mjs`, `tests/test_wsopen_guard.mjs`, `tests/test_filetools_guard.mjs`, `tests/test_prompts_settings.mjs`: test hành vi cho single-flight gate, dirty guard `wsOpen`, file tools guard, cảnh báo key + prompt trùng tên.
+- `askDirty` nhận `okLabel` (nhãn nút xác nhận, dùng cho "Ghi đè" của prompt).
+- `:focus-visible` cho control chính; `role="status"`/`aria-live="polite"` cho `#wMsg`, `#wProg`, toast.
+
+### Changed
+- Mọi đường gửi AI (`startTl`, `sendOpen`/`sendGo`, `wsBulkTranslate`, `wsMergeTranslate`) đi qua một cổng single-flight (`reserveSend`/`releaseSend`/`enterRun`/`resetRun`): chiếm slot đồng bộ trước `await` đầu tiên, giữ cổng trong lúc dirty guard và `sendDlg` đang mở, nhả cổng khi hủy/đóng dialog/lỗi/kết thúc; `rejectWhileRunning()` chỉ còn là check UX.
+- Dirty guard dùng chung `guardBeforeSend()`: một hộp thoại cho cả hai pane, `Lưu` lưu `sources` rồi `results`; `wsOpen` cũng hỏi trước khi mở file khác nếu pane đang bẩn (bulk/find-replace truyền `skipDirtyGuard:true`).
+- `filetools` (`merge/split/convert/epub` Open/Go) gọi `rejectWhileRunning()` đầu hàm; `setRunning` chỉ còn một định nghĩa trong `workspace.js`, bỏ selector `[data-act]`/`[data-run-lock]` (không chặn nhầm nút Export card dự án).
+- `newPrompt` hỏi xác nhận khi trùng tên prompt hiện có thay vì ghi đè im lặng; `savePrompt`/`loadPrompt` bắt lỗi và toast.
+- OpenAI-compatible vẫn lưu `api_key` = dòng đầu (schema không đổi) nhưng báo rõ "chỉ dùng 1 key — chỉ dòng đầu được lưu" khi nhập nhiều dòng.
+- `docs/04_*` đóng băng thành tài liệu tham khảo; `docs/31_*` đánh dấu HUỶ (thay bằng `docs/32_*`).
+
+### Fixed
+- Merge: `execute_merge` bỏ qua phần rỗng (cả `failed` lẫn `partial`), không ghi đè bản dịch cũ bằng nội dung rỗng.
+- SSE translate/merge: luôn thả `_translate_lock` trong `try/finally` khi `prepare_*` ném lỗi; lỗi đọc file (`OSError`/`UnicodeDecodeError`) trả 400.
+- `core/app_db.py` `file_id()` dùng đúng `db_path` truyền vào (`with db(db_path)`) thay vì bỏ qua tham số.
+- Cấu hình: `save_config` giữ `ValueError` khi dữ liệu sai (API trả 400 thay vì 500); `update_provider_keys_and_model` validate `api_keys` phải là danh sách chuỗi.
+- Cài đặt: đổi `#sProvSel` nạp lại chi tiết provider (thiếu `onchange`).
+- Xoay key: gặp 429 không quay lại key đã 429 trong cùng chunk (chỉ tiến chỉ số); timeout retry cùng key tối đa thêm 1 lần (tổng 2 attempt), không đổi model/provider.
+
 ## [3.7.0] - 2026-10-02 — An toàn gửi–nhận + textarea + dọn legacy (kế hoạch 32, giữ tabs)
 
 > Hồ sơ: `docs/32_*` v3.2 (§1.1: 8 điểm P0 chặn Bước 1).
@@ -26,7 +50,6 @@ Mọi thay đổi đáng chú ý của dự án được ghi tại đây, theo
 - Refresh (F5) mất project đang làm → file list trắng: `listProjects()` gọi `persistProj()` vô điều kiện, ghi đè `ct_proj` đã lưu thành rỗng trước khi `bootProject()` kịp đọc. Chỉ persist khi `_curProj` khác rỗng (khóa bằng `tests/test_boot_restore.mjs`).
 - Batch/gộp lỗi `progPaint is not defined`: hàm này chỉ định nghĩa trong `startTl` ở cả `main` (bug có sẵn — bản cũ chết âm thầm treo nút, bản mới lòi ra nhờ try/catch), đã hoist lên module scope dùng chung single/batch/merge.
 - Server in traceback dài khi client ngắt giữa phiên (Hủy/F5): các emit kết thúc (`done`/`error`) chuyển qua `_emit_sse_quiet`, nuốt `TranslateCancelled` khi không còn ai nghe.
-- Paste mất undo: `setRangeText` đã chứng minh không giữ undo trên Chrome → revert về `execCommand('insertText')` (bản cũ đã đúng).
 - Gửi AI khi kết quả đang chỉnh sửa không còn bị ghi đè ngầm (guard P0-2).
 - Hủy giữa chừng không còn báo “Dịch thất bại” (P0-3).
 - Thao tác file/upload/đổi tên/xóa/mở file khi AI đang chạy bị chặn ở tầng JS, không chỉ CSS (P0-4).
@@ -37,7 +60,7 @@ Mọi thay đổi đáng chú ý của dự án được ghi tại đây, theo
 - Logic thuần `pairDocuments`/`selectedSources` sống trong `web/js/batch.js` (single-source, test qua `tests/classic_loader.mjs`), chưa đấu vào UI tabs.
 
 ### Changed (Bước 4 — navigation + gỡ legacy, hoàn tất 02/10 theo duyệt)
-- Paste plain-text giữ undo (`setRangeText`, `execCommand` chỉ fallback).
+- Paste plain-text giữ undo: `execCommand('insertText')` (thử `setRangeText` không giữ undo trên Chrome nên chỉ còn fallback).
 - Gộp song trùng classic/ESM về một nguồn: xóa `web/js/pure/`, `app.js`/`batch.js` là nguồn duy nhất, test nạp trực tiếp qua `tests/classic_loader.mjs`.
 - `goWS()` vào workspace qua `showView()` thay vì giả lập click sidebar.
 - 02/10: gỡ nút sidebar "Biên dịch" (vào workspace từ card Dự án) và gỡ trang `#v-tools` + `web/js/tools.js` (công cụ file ở cột Tập tin giữ nguyên); test boot/hygiene viết lại theo.
@@ -200,18 +223,30 @@ Mọi thay đổi đáng chú ý của dự án được ghi tại đây, theo
 - `read_doc_limited` đọc cả file vào RAM: chuyển stream `f.read(MAX+1)` (chặn OOM).
 - Vòng lặp root `/api/docs` liệt kê symlink thoát root: thêm check `relative_to` như vòng `docs/`.
 
-## [Unreleased] — Phase 3b stabilization
+## [3.1.0] - 2026-09-06
 ### Added
-- `core/quality.py`: heuristic warnings (`empty/too_short/mostly_unchanged/md_structure_lost/possibly_truncated`); `done` kèm `warnings`; banner vàng UI (chỉ cảnh báo).
-- Batch tuần tự: checkbox "bỏ qua file lỗi" (mặc định TẮT) + progress tổng.
-- Prompt profiles: `GET /api/profiles` + dropdown Workspace; 3 mẫu + 2 prompt bổ sung (`qa_polish_tien_hiep.txt`, `qa_proofread.txt`).
-### Fixed
-- WebUI single translate tự lưu `results/` (P0.1); `run.py` đủ import (P0.2).
-- Client parse chuẩn hóa cả 2 provider (JSON non-object, rỗng/whitespace parity, RequestError chung).
-- `load_prompt` validate tên; `split_text` từ chối `max_chars` vô hiệu; KeyRotator dedup + message đúng SSOT.
-- SSE emit chống đứt kết nối; archive verify zip trước xóa; settings XSS escape + whitelist scheme.
+- `core/fileops.py`: `guard_name` (NFC + từ chối rỗng/./..), `unique_name` (`_conflict` chain), `read_text_strict`, `write_bytes_no_overwrite` (`xb` chống race); ranh giới 5 vùng trong `main.py`.
+- Upload theo tab, không gate ext, raw bytes, va chạm `_conflict` + trả tên thực.
+- Rename đơn va chạm `_conflict` từng bên (trả mapping); batch rename endpoint + dialog preview + auto-detect (không auto-sync, lỗi cô lập).
+- Find/replace: binary skip + `skipped`/`errors`, duyệt sorted, all-or-nothing từng file.
+- Toolbar SVG + status dot + selection Set + select-all-visible + khóa toolbar khi dịch.
+- Find vào `<dialog>`; filter client-side (sort vi-locale, keyword, lifecycle).
+- Prompt mặc định (prefs + preselect + ước lượng extras, bất khả xóa/đổi; dropdown hiện ✓ đầu list).
+- Gộp 3 nút gửi thành 1 nút **Gửi AI** + dialog 2 chế độ (Gộp-chia-chunk / Tuần tự) kèm provider/model/prompt/chars/chunks; merge **tách đúng về từng file** (marker, fallback file chính, không double-count) + tự lưu `results/`.
+- Nhật ký hệ thống ô đen dưới editor (timestamp, cap 200 dòng).
+- Hủy **cắt cả request đang bay** (`task.cancel` + `TranslateCancelled`, abort <0.2s đã test).
+- Tiêu đề cột Tập tin ngoài card; tabs wrap; tên file dài cuộn ngang khối list; info file canh phải.
+- Dòng thông tin file (ký tự/từ/tokens + số file đã chọn); editor wrap mặc định + nút Wrap; link Regex Sigil.
+- Prompt/Provider/Model dùng icon SVG; prompt gộp vào toolbar + extras inline.
+- Project metadata (title/author/description, slug tự sinh + duy nhất) + endpoint info GET/PUT + migrate cột db; cards mới (click tên mở workspace, icon info/archive/delete, progress bar).
+### Fixed (audit 3a++)
+- `wBulkBar` null-throw mỗi lần tick checkbox (DOM đã xóa) — thay bằng `updSelUI`.
+- Xóa chunks table mồ côi + `loadChunks` + `list_sources` + `ALLOWED_EXTS` + `prMsg` (chết sau refactor).
+- Tick checkbox không re-render toàn list nữa (hết giật/mất scroll); model row gom nhóm.
+### Changed
+- Nguyên tắc ghi đè: tạo/đổi tên không bao giờ đè im lặng; Save/find-replace chủ động được ghi đè atomic.
 
-## [v3.1.1] - 2026-09-06 — Phase 3b stabilization (bugfixes & profiles)
+## [3.1.1] - 2026-09-06 — Phase 3b stabilization (bugfixes & profiles)
 ### Added
 - `core/quality.py`: heuristic warnings (`empty/too_short/mostly_unchanged/md_structure_lost/possibly_truncated`); `done` kèm `warnings`; banner vàng UI (chỉ cảnh báo).
 - Batch tuần tự: checkbox "bỏ qua file lỗi" (mặc định TẮT) + progress tổng.
@@ -242,6 +277,8 @@ Mọi thay đổi đáng chú ý của dự án được ghi tại đây, theo
 - Crash endpoint find-replace do `import re` cục bộ trong `do_POST` (test khóa).
 - Nút restart chết lặng dưới `uv run` do `argv[0]` tương đối (absolutize + kiểm chứng live).
 
+
+
 ## [2.6.0] - 2026-09-05
 ### Added
 - Atomic write toàn repo (`core/file_handler.atomic_write_text`): output/config/prompt không bao giờ dở dang, crash giữ nguyên file cũ.
@@ -264,29 +301,6 @@ Mọi thay đổi đáng chú ý của dự án được ghi tại đây, theo
 - Retry giữ nguyên: mỗi key thử 1 lần/chunk với 429 (không fallback model); network/5xx retry cùng key ≤2 attempt/chunk rồi dừng.
 ### Fixed
 - Config/PUT /api/settings không còn ghi đè giá trị sai bằng default — giữ giá trị đang lưu khi input vô hiệu.
-
-## [3.1.0] - 2026-09-06
-### Added
-- `core/fileops.py`: `guard_name` (NFC + từ chối rỗng/./..), `unique_name` (`_conflict` chain), `read_text_strict`, `write_bytes_no_overwrite` (`xb` chống race); ranh giới 5 vùng trong `main.py`.
-- Upload theo tab, không gate ext, raw bytes, va chạm `_conflict` + trả tên thực.
-- Rename đơn va chạm `_conflict` từng bên (trả mapping); batch rename endpoint + dialog preview + auto-detect (không auto-sync, lỗi cô lập).
-- Find/replace: binary skip + `skipped`/`errors`, duyệt sorted, all-or-nothing từng file.
-- Toolbar SVG + status dot + selection Set + select-all-visible + khóa toolbar khi dịch.
-- Find vào `<dialog>`; filter client-side (sort vi-locale, keyword, lifecycle).
-- Prompt mặc định (prefs + preselect + ước lượng extras, bất khả xóa/đổi; dropdown hiện ✓ đầu list).
-- Gộp 3 nút gửi thành 1 nút **Gửi AI** + dialog 2 chế độ (Gộp-chia-chunk / Tuần tự) kèm provider/model/prompt/chars/chunks; merge **tách đúng về từng file** (marker, fallback file chính, không double-count) + tự lưu `results/`.
-- Nhật ký hệ thống ô đen dưới editor (timestamp, cap 200 dòng).
-- Hủy **cắt cả request đang bay** (`task.cancel` + `TranslateCancelled`, abort <0.2s đã test).
-- Tiêu đề cột Tập tin ngoài card; tabs wrap; tên file dài cuộn ngang khối list; info file canh phải.
-- Dòng thông tin file (ký tự/từ/tokens + số file đã chọn); editor wrap mặc định + nút Wrap; link Regex Sigil.
-- Prompt/Provider/Model dùng icon SVG; prompt gộp vào toolbar + extras inline.
-- Project metadata (title/author/description, slug tự sinh + duy nhất) + endpoint info GET/PUT + migrate cột db; cards mới (click tên mở workspace, icon info/archive/delete, progress bar).
-### Fixed (audit 3a++)
-- `wBulkBar` null-throw mỗi lần tick checkbox (DOM đã xóa) — thay bằng `updSelUI`.
-- Xóa chunks table mồ côi + `loadChunks` + `list_sources` + `ALLOWED_EXTS` + `prMsg` (chết sau refactor).
-- Tick checkbox không re-render toàn list nữa (hết giật/mất scroll); model row gom nhóm.
-### Changed
-- Nguyên tắc ghi đè: tạo/đổi tên không bao giờ đè im lặng; Save/find-replace chủ động được ghi đè atomic.
 
 ## [2.5.0] - 2026-09-04
 ### Added

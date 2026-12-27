@@ -1,4 +1,8 @@
 # 04. KẾ HOẠCH PHASE 2: GIAO DIỆN WEBUI LEAN & PHẢN HỒI NHANH
+
+> **ĐÓNG BĂNG — TÀI LIỆU THAM KHẢO LỊCH SỬ, KHÔNG PHẢI CONTRACT (27/12/2026).**  
+> Bảng endpoint 52 dòng trong tài liệu này đã lệch so với `main.py` hiện tại; nguồn sự thật của API/SSE là `main.py` và contract tối cao là `docs/00_PROJECT_MANIFESTO.md`.  
+> Không sửa đặc tả ở đây để đuổi theo code; audit từng endpoint là task riêng nếu sau này cần.
 > **Mục tiêu**: Xây dựng giao diện WebUI siêu nhẹ, phản hồi tức thì, phục vụ MỘT PHIÊN DỊCH TẠI MỘT THỜI ĐIỂM.  
 > **Cam kết**: Giúp người dùng thao tác prompt dễ hơn, kiểm tra chunk dễ hơn, sao chép / lưu file nhanh hơn và gửi lại tức thời khi cần.
 > **Phiên bản**: v3.0.0 (05/09/2026) — đặc tả gốc Phase 2 + cập nhật hiện hành (§3 rewrite theo UI thật, §4 contract mở rộng).
