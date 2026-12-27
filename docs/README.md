@@ -1,5 +1,5 @@
 # Hệ thống tài liệu: Content Translator
-> **Phiên bản**: v3.6.0 (27/09/2026) — sitemap liệt kê 100% file
+> **Phiên bản**: v3.7.0 (27/12/2026) — sitemap liệt kê 100% file
 > **Tôn chỉ**: **Minimalist — Single-User — Hiệu Quả — Nhanh — UI Siêu Nhẹ & Thực Dụng**
 > **Bản chất**: **"Công cụ gửi nội dung cho AI và nhận bản dịch về, phục vụ duy nhất một người dùng."**
 
@@ -27,9 +27,9 @@
 
 | File | Nội dung | Trạng thái |
 |---|---|---|
-| [`00_PROJECT_MANIFESTO.md`](00_PROJECT_MANIFESTO.md) | Tôn chỉ & contract tối cao — **READ-FIRST** | sống, v2.5 |
-| [`02_CORE_SYSTEM_AND_UI_SPECIFICATIONS.md`](02_CORE_SYSTEM_AND_UI_SPECIFICATIONS.md) | Đặc tả lõi: providers SSOT, prefs, error taxonomy, `app.db` | sống, v3.0.0 |
-| [`04_PHASE_2_LEAN_WEBUI_AND_BEYOND.md`](04_PHASE_2_LEAN_WEBUI_AND_BEYOND.md) | Đặc tả UI + API contract, SSE | sống — cần rà soát bảng endpoint với `main.py` hiện tại |
+| [`00_PROJECT_MANIFESTO.md`](00_PROJECT_MANIFESTO.md) | Tôn chỉ & contract tối cao — **READ-FIRST** | sống, v2.6 |
+| [`02_CORE_SYSTEM_AND_UI_SPECIFICATIONS.md`](02_CORE_SYSTEM_AND_UI_SPECIFICATIONS.md) | Đặc tả lõi: providers SSOT, prefs, error taxonomy, `app.db` | sống, v3.1.0 |
+| [`04_PHASE_2_LEAN_WEBUI_AND_BEYOND.md`](04_PHASE_2_LEAN_WEBUI_AND_BEYOND.md) | Đặc tả UI + API contract, SSE | đóng băng — tham khảo lịch sử, không phải contract (bảng endpoint đã lệch `main.py`) |
 | [`06_AI_MODELS_MANAGEMENT_SPEC.md`](06_AI_MODELS_MANAGEMENT_SPEC.md) | Đặc tả provider/model | sống |
 | [`12_DEPLOYMENT_AND_RUNBOOK.md`](12_DEPLOYMENT_AND_RUNBOOK.md) | Cài mới, cập nhật, backup, sự cố | sống |
 | [`23_UI_STYLE_GUIDE.md`](23_UI_STYLE_GUIDE.md) | Style guide: zero-animation, tokens, controls 34px | sống, v3.4.1 |
@@ -40,9 +40,11 @@
 | [`27_KE_HOACH_WORKBENCH_BIEN_TAP_AI.md`](27_KE_HOACH_WORKBENCH_BIEN_TAP_AI.md) | Đề xuất trang Workbench biên tập & xử lý AI — **chưa triển khai** | sống (chờ duyệt) |
 | [`28_BAN_GIAO_THI_CONG_8_BUOC.md`](28_BAN_GIAO_THI_CONG_8_BUOC.md) | Bàn giao thi công 8 bước 19/09: nhật ký từng bước + checklist test tay B1–B9 | sống |
 | [`29_BAO_CAO_GOP_FILE_LIST_VA_DIALOG_CONG_CU.md`](29_BAO_CAO_GOP_FILE_LIST_VA_DIALOG_CONG_CU.md) | Gộp file-list + 4 công cụ file thành nút/`<dialog>` (Bước 5 dọn `#v-tools` còn dở) | sống |
-| [`30_DANH_GIA_LUONG_DU_AN_BIEN_DICH_VA_UX_TOI_GIAN.md`](30_DANH_GIA_LUONG_DU_AN_BIEN_DICH_VA_UX_TOI_GIAN.md) | Đánh giá luồng Dự án → Biên dịch, phân biệt code tối giản và UX tối giản | đề xuất để review |
-| [`31_KE_HOACH_TRIEN_KHAI_WUI_DU_AN_PLUS.md`](31_KE_HOACH_TRIEN_KHAI_WUI_DU_AN_PLUS.md) | Kế hoạch handoff triển khai UI mới trong `wui/`, thử nghiệm branch riêng rồi thay UI cũ | đề xuất để review |
-| [`32_KE_HOACH_CAI_TAO_TRUC_TIEP_WEBUI_TREN_BRANCH_MOI.md`](32_KE_HOACH_CAI_TAO_TRUC_TIEP_WEBUI_TREN_BRANCH_MOI.md) | Kế hoạch cải tạo trực tiếp `web/` trên branch riêng (8 bước, chốt 5 blocker + mã handoff) | đề xuất để review |
+| [`30_DANH_GIA_LUONG_DU_AN_BIEN_DICH_VA_UX_TOI_GIAN.md`](30_DANH_GIA_LUONG_DU_AN_BIEN_DICH_VA_UX_TOI_GIAN.md) | Đánh giá luồng Dự án → Biên dịch, phân biệt code tối giản và UX tối giản | lịch sử — đã thay bởi `33_*` |
+| [`31_KE_HOACH_TRIEN_KHAI_WUI_DU_AN_PLUS.md`](31_KE_HOACH_TRIEN_KHAI_WUI_DU_AN_PLUS.md) | Kế hoạch handoff triển khai UI mới trong `wui/` | **HỦY** — không triển khai, `wui/` không tồn tại; thay bằng `32_*` |
+| [`32_KE_HOACH_CAI_TAO_TRUC_TIEP_WEBUI_TREN_BRANCH_MOI.md`](32_KE_HOACH_CAI_TAO_TRUC_TIEP_WEBUI_TREN_BRANCH_MOI.md) | Kế hoạch cải tạo trực tiếp `web/` trên branch riêng (8 bước, chốt 5 blocker + mã handoff) | sống — HOÀN TẤT, merge v3.7.0 |
+| [`33_BAO_CAO_DANH_GIA_RASOAT_2026-12-27.md`](33_BAO_CAO_DANH_GIA_RASOAT_2026-12-27.md) | Báo cáo đánh giá & rà soát toàn diện 27/12/2026 (baseline v3.7.0) | sống (lịch sử, đã xử lý qua 34) |
+| [`34_KE_HOACH_THI_CONG_SAU_RA_SOAT_33.md`](34_KE_HOACH_THI_CONG_SAU_RA_SOAT_33.md) | Kế hoạch thi công sau rà soát 33 — bản 5 (gói A/B/D đã làm; phần để lại ở `BACKLOG.md`) | sống |
 
 ### Lưu trữ (đọc khi cần tra cứu — không xóa)
 

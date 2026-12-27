@@ -1,6 +1,9 @@
 # 31. Kế hoạch triển khai `wui/` — Dự án+ và không gian biên tập AI
 
-> **Trạng thái:** Kế hoạch để review, chưa thi công  
+> **HỦY — không triển khai; `wui/` không tồn tại.** (cập nhật 27/12/2026)  
+> Thay thế bởi `docs/32_KE_HOACH_CAI_TAO_TRUC_TIEP_WEBUI_TREN_BRANCH_MOI.md` (cải tạo trực tiếp `web/`, đã hoàn tất trong v3.7.0). Giữ file làm hồ sơ lịch sử.
+>
+> **Trạng thái gốc:** Kế hoạch để review, chưa thi công  
 > **Ngày:** 27/09/2026  
 > **Mục tiêu:** Tạo UI mới hoàn toàn trong `wui/`, dùng nguyên backend/API hiện tại; thử nghiệm trên branch riêng, chỉ thay UI cũ sau khi qua đủ cổng nghiệm thu  
 > **Chuẩn đối chiếu:** `00_PROJECT_MANIFESTO.md` và đánh giá `30_DANH_GIA_LUONG_DU_AN_BIEN_DICH_VA_UX_TOI_GIAN.md`
